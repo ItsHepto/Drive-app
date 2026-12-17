@@ -28,51 +28,56 @@
       const S = D.S, c = S.cars.find(x => x.id === id); if (!c) { api.close(); return; }
       const f = D.st.factory(c), b = D.st.currentBuild(c), odo = D.st.odometer(c), trips = D.st.tripsFor(c.id), tt = D.st.totals(trips);
       const runs = S.perf.filter(r => r.car === c.id);
-      let h = '<div class="hero">' + D.ui.carImg({ car: c, credit: true, eager: true }) + '<div class="cap"><div class="y">' + esc([c.year, f.gen, c.color].filter(Boolean).join(' · ')) + '</div><h1>' + esc(c.nick || ((f.make || '') + ' ' + (f.model || ''))) + (D.verify.level(c) ? D.verify.badge(D.verify.level(c), { icon: true }) : '') + '</h1><div class="tr">' + esc(c.nick ? D.st.carName(c) : (f.trim && f.trim !== 'Base' ? f.trim : '')) + '</div></div></div>';
+      const tab = TAB[c.id] || 'over', vl = D.verify.level(c), P = c.photos || [], cfx = c.cfg || {};
+      let h = '<div class="hero">' + D.ui.carImg({ car: c, credit: true, eager: true }) + '<div class="cap"><div class="y">' + esc([c.year, f.gen, c.color].filter(Boolean).join(' · ')) + '</div><h1>' + esc(c.nick || ((f.make || '') + ' ' + (f.model || ''))) + (vl ? D.verify.badge(vl, { icon: true }) : '') + '</h1><div class="tr">' + esc(c.nick ? D.st.carName(c) : (f.trim && f.trim !== 'Base' ? f.trim : '')) + '</div></div></div>';
       h += '<div class="' + W + '">';
-      h += '<div class="stats" style="--n:3;margin-top:18px"><div><b>' + (odo != null ? D.fmt.n(odo) : '—') + '<small>mi</small></b><span>Odometer' + (c.trackedMi ? ' · est.' : '') + '</span></div><div><b>' + D.fmt.dist(tt.dist) + '<small>' + D.fmt.du() + '</small></b><span>With DRIVE</span></div><div><b style="font-family:var(--ui);font-size:21px;font-weight:650;line-height:1.3">' + esc(b.name) + '</b><span>Current build</span></div></div>';
-      h += '<div class="row" style="margin-top:18px;gap:8px;flex-wrap:wrap">' + (c.id !== S.active ? '<button class="btn sm" id="cAct">' + D.ic('check') + 'Make current</button>' : '<span class="badge acc" style="height:36px;padding:0 12px">Current vehicle</span>') + '<button class="btn sm ghost" id="cEdit">' + D.ic('edit') + 'Edit</button><button class="btn sm ghost" id="cShare">' + D.ic('share') + 'Build sheet</button></div>';
-      const vl = D.verify.level(c);
-      h += '<button class="verrow" id="cVer">' + (vl ? D.verify.badge(vl) : '<span class="vbadge l0">' + D.ic('seal') + '<b>Not verified</b></span>') + '<span class="grow dim small">' + (vl === 3 ? 'Owner verified by review' : vl === 2 ? 'Locked to your account · shown to other drivers' : vl === 1 ? (D.net.on() ? 'Lock it to your account so others see it' : 'VIN matches this car') : c.vin ? (c.vinv && c.vinv.vin === c.vin && c.vinv.match === 'mismatch' ? 'VIN belongs to a different car · fix it' : 'Check your VIN to get the badge') : 'Add your VIN to get the VIN Verified badge') + '</span>' + D.ic('chev', 'chev') + '</button>';
-      const P = c.photos || [];
-      h += '<div class="sec"><div class="sech"><h2>Photos</h2>' + (P.length > 1 ? '<span class="dim small">Tap to set cover</span>' : '') + '</div><div class="gal">' + P.map((p, i) => '<img src="' + esc(p) + '" data-ph="' + i + '" alt="Photo ' + (i + 1) + '" style="' + ((c.hero || 0) === i ? 'outline:2px solid var(--ink);outline-offset:2px' : '') + '">').join('') + '<button class="addp" id="cPh" aria-label="Add photo">' + D.ic('camera') + '</button></div>' +
-        (!P.length ? '<p class="tiny dim3" style="margin:10px 0 0">' + (D.PHOTOS && D.PHOTOS[c.vid] && !f._refOff ? 'Showing a licensed reference photo of this model, not your car. ' + esc(D.ui.credit(c.vid)) + '. Add your own and it replaces this everywhere.' : c.cfg && c.cfg.gen && c.cfg.gen.photo ? 'Showing a representative photo of the ' + esc(D.genName(c.cfg.gen.label)) + ' from Wikimedia Commons, not your car. Add your own and it replaces this everywhere.' : 'Add a photo of your car. Until then DRIVE shows a representative photo or an illustration.') + '</p>' : '') + '</div>';
-      h += '<div class="sec"><div class="sech"><h2>Performance</h2><button class="lnk" id="cSpecs">Full specs</button></div>' + spec3(c, f, b, runs) + '</div>';
-      const cfx = c.cfg || {};
-      if (D.cat && (cfx.famId || cfx.gen)) h += '<div class="sec"><div class="sech"><h2>The model</h2>' + (cfx.famId ? '<button class="lnk" id="cExp">Explore</button>' : '') + '</div><div class="list">' + (cfx.gen ? row('Generation', esc(cfx.gen.label + (cfx.gen.years ? ' · ' + cfx.gen.years[0] + '–' + (cfx.gen.years[1] && cfx.gen.years[1] <= new Date().getFullYear() ? cfx.gen.years[1] : 'present') : ''))) : '') + (cfx.trim ? row('Trim', esc(cfx.trim) + ' <span class="src-l">' + (cfx.trimSrc === 'vin' ? 'From VIN' : cfx.trimSrc === 'ref' ? 'Reference sheet' : 'Selected by you') + '</span>') : '') + '</div><div id="cRank"></div></div>';
-      h += '<div class="sec"><div class="sech"><h2>Build sheet</h2><button class="lnk" data-act="addMod" data-id="' + c.id + '">Add mod</button></div>' + timeline(c) + '<div class="g2" style="margin-top:4px"><button class="btn sm ghost" id="cBuild">' + D.ic('plus') + 'New stage</button><button class="btn sm ghost" id="cDyno">' + D.ic('upload') + 'Dyno result</button></div></div>';
-      h += '<div class="sec"><div class="sech"><h2>Maintenance</h2><button class="lnk" id="cMt">Add</button></div>' + maintList(c) + '</div>';
-      h += '<div class="sec"><div class="sech"><h2>Drives</h2>' + (trips.length > 3 ? '<button class="lnk" data-act="allTrips" data-car="' + c.id + '">All ' + trips.length + '</button>' : '') + '</div>' + (trips.length ? trips.slice(0, 3).map(D.drive.tripRow).join('') : '<p class="dim small" style="margin:0">No drives recorded with this car yet.</p>') + '</div>';
-      const own = c.purchase && c.purchase.date ? (Date.now() - new Date(c.purchase.date).getTime()) / (365.25 * 864e5) : null;
-      const spent = (c.mods || []).reduce((a, m) => a + (+m.cost || 0), 0) + (c.maint || []).reduce((a, m) => a + (+m.cost || 0), 0);
-      h += '<div class="sec"><div class="sech"><h2>Ownership</h2></div><div class="list">' +
-        row('Purchased', c.purchase && c.purchase.date ? D.f2.dateS(c.purchase.date) + (own != null ? ' · ' + (own < 1 ? Math.max(1, Math.round(own * 12)) + ' mo' : own.toFixed(1) + ' yrs') : '') : '—') +
-        row('Purchase price', c.purchase && c.purchase.price ? D.fmt.money(c.purchase.price) : '—') +
-        row('Logged mods & service', spent ? D.fmt.money(spent) : '—') +
-        row('Fuel', esc(c.fuel || f.fuel || '—')) +
-        row('Plate', c.plate ? (S.privacy.hidePlate ? '<span class="dim">Hidden · private</span>' : esc(c.plate)) : '—') +
-        row('VIN', c.vin ? esc(D.verify.mask(c.vin)) : '—') + '</div>' +
-        (c.notes ? '<p class="small dim" style="margin:12px 2px 0">' + esc(c.notes) + '</p>' : '') + '</div>';
-      h += '<div class="sec" style="margin-bottom:30px"><button class="btn line block" id="cDel" style="color:var(--red)">' + D.ic('trash') + 'Remove from garage</button></div></div>';
+      // actions: one row
+      h += '<div class="row cact">' + (c.id !== S.active ? '<button class="btn sm" id="cAct">' + D.ic('check') + 'Make current</button>' : '<span class="curpill">' + D.ic('check') + 'Current car</span>') + '<span class="grow"></span><button class="btn sm ghost" id="cEdit">' + D.ic('edit') + 'Edit</button><button class="ibtn" id="cShare" aria-label="Share build sheet">' + D.ic('share') + '</button></div>';
+      if (!vl || vl < 2) h += '<button class="verrow" id="cVer">' + (vl ? D.verify.badge(vl) : '<span class="vbadge l0">' + D.ic('seal') + '<b>Not verified</b></span>') + '<span class="grow dim small">' + (vl === 1 ? (D.net.on() ? 'Lock it to your account so others see it' : 'VIN matches this car') : c.vin ? (c.vinv && c.vinv.vin === c.vin && c.vinv.match === 'mismatch' ? 'VIN belongs to a different car · fix it' : 'Check your VIN to get the badge') : 'Add your VIN for the badge') + '</span>' + D.ic('chev', 'chev') + '</button>';
+      const nMods = (c.mods || []).length, nDue = (c.maint || []).filter(m => !m.done).length;
+      h += '<div class="seg ctabs" id="cTabs">' + [['over', 'Overview'], ['build', 'Build' + (nMods ? ' · ' + nMods : '')], ['service', 'Service' + (nDue ? ' · ' + nDue : '')], ['drives', 'Drives' + (trips.length ? ' · ' + trips.length : '')]].map(([k, n]) => '<button data-tab="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>';
+      if (tab === 'over') {
+        h += '<div class="stats" style="--n:3;margin-top:16px"><div>' + (odo != null ? '<b>' + D.fmt.n(odo) + '<small>mi</small></b>' : '<b><button class="lnk" id="cOdo" style="font-size:17px;color:var(--acc)">Add</button></b>') + '<span>Odometer' + (c.trackedMi ? ' · est.' : '') + '</span></div><div><b>' + D.fmt.dist(tt.dist) + '<small>' + D.fmt.du() + '</small></b><span>With DRIVE</span></div><div><b style="font-family:var(--ui);font-size:20px;font-weight:650;line-height:1.3">' + esc(b.name) + '</b><span>Build</span></div></div>';
+        h += '<div class="sec"><div class="sech"><h2>Specs</h2><button class="lnk" id="cSpecs">All specs</button></div>' + specList(c, f, b, runs, cfx) + '<div id="cRank"></div></div>';
+        h += '<div class="sec"><div class="sech"><h2>Photos</h2>' + (P.length > 1 ? '<span class="dim small">Tap to set cover</span>' : '') + '</div><div class="gal">' + P.map((p, i) => '<img src="' + esc(p) + '" data-ph="' + i + '" alt="Photo ' + (i + 1) + '" style="' + ((c.hero || 0) === i ? 'outline:2px solid var(--ink);outline-offset:2px' : '') + '">').join('') + '<button class="addp" id="cPh" aria-label="Add photo">' + D.ic('camera') + '</button></div>' +
+          (!P.length ? '<p class="tiny dim3" style="margin:8px 0 0">The photo above shows this model, not your car. Add yours to replace it.</p>' : '') + '</div>';
+        const own = c.purchase && c.purchase.date ? (Date.now() - new Date(c.purchase.date).getTime()) / (365.25 * 864e5) : null;
+        const spent = (c.mods || []).reduce((a, m) => a + (+m.cost || 0), 0) + (c.maint || []).reduce((a, m) => a + (+m.cost || 0), 0);
+        const OW = [c.purchase && c.purchase.date ? row('Owned since', D.f2.dateS(c.purchase.date) + (own != null ? ' · ' + (own < 1 ? Math.max(1, Math.round(own * 12)) + ' mo' : own.toFixed(1) + ' yrs') : '')) : '', c.purchase && c.purchase.price ? row('Paid', D.fmt.money(c.purchase.price)) : '', spent ? row('Spent on mods & service', D.fmt.money(spent)) : '', c.plate ? row('Plate', S.privacy.hidePlate ? '<span class="dim">Hidden · private</span>' : esc(c.plate)) : '', c.vin ? row('VIN', esc(D.verify.mask(c.vin))) : ''].filter(Boolean);
+        if (OW.length || c.notes) h += '<div class="sec"><div class="sech"><h2>Ownership</h2></div>' + (OW.length ? '<div class="list">' + OW.join('') + '</div>' : '') + (c.notes ? '<p class="small dim" style="margin:12px 2px 0">' + esc(c.notes) + '</p>' : '') + '</div>';
+        h += '<p style="text-align:center;margin:26px 0 30px"><button class="lnk" id="cDel" style="color:var(--red)">Remove from garage</button></p>';
+      } else if (tab === 'build') {
+        h += '<div class="sec" style="margin-top:18px"><button class="btn block" data-act="addMod" data-id="' + c.id + '">' + D.ic('plus') + 'Log a modification</button></div>' + '<div class="sec" style="margin-top:14px">' + timeline(c) + '</div>' +
+          '<div class="row" style="justify-content:center;gap:22px;margin:14px 0 30px"><button class="lnk" id="cBuild">Start a new stage</button><button class="lnk" id="cDyno">Add a dyno result</button></div>';
+      } else if (tab === 'service') {
+        h += '<div class="sec" style="margin-top:18px"><button class="btn block" id="cMt">' + D.ic('plus') + 'Log service or set a reminder</button></div><div class="sec" style="margin-top:14px;margin-bottom:30px">' + maintList(c) + '</div>';
+      } else {
+        h += '<div class="sec" style="margin-top:18px;margin-bottom:30px">' + (trips.length ? trips.slice(0, 15).map(D.drive.tripRow).join('') + (trips.length > 15 ? '<button class="btn ghost block" data-act="allTrips" data-car="' + c.id + '" style="margin-top:10px">All ' + trips.length + ' drives</button>' : '') : '<div class="empty sm"><b>No drives with this car yet</b><span>Start a drive on the Drive tab while this is your current car.</span></div>') + '</div>';
+      }
+      h += '</div>';
       api.body.innerHTML = h;
       const $ = s => api.body.querySelector(s);
       if ($('#cAct')) $('#cAct').onclick = () => { S.active = c.id; D.save(); D.toast(esc(D.st.carName(c, true)) + ' is now your current vehicle', 'check'); api.refresh(); D.drive.refresh(); if (D.net.on()) D.net.syncProfile().catch(() => { }); };
+      const on = (q, fn) => { const e = $(q); if (e) e.onclick = fn; };
       $('#cEdit').onclick = () => editCar(c, api);
-      $('#cVer').onclick = () => D.verify.page(c);
+      on('#cVer', () => D.verify.page(c));
       $('#cShare').onclick = () => shareBuild(c);
-      $('#cPh').onclick = () => D.ui.pickImage(1600, url => { c.photos = (c.photos || []).concat(url); if (c.photos.length === 1) c.hero = 0; if (D.save(true) === false) { c.photos.pop(); D.toast('Not enough storage for another photo', 'warn'); } D.ach.check(); api.refresh(); });
+      api.body.querySelectorAll('#cTabs [data-tab]').forEach(t => t.onclick = () => { TAB[c.id] = t.dataset.tab; api.refresh(); });
+      on('#cOdo', () => editCar(c, api));
+      if ($('#cPh')) $('#cPh').onclick = () => D.ui.pickImage(1600, url => { c.photos = (c.photos || []).concat(url); if (c.photos.length === 1) c.hero = 0; if (D.save(true) === false) { c.photos.pop(); D.toast('Not enough storage for another photo', 'warn'); } D.ach.check(); api.refresh(); });
       api.body.querySelectorAll('[data-ph]').forEach(im => im.onclick = () => photoSheet(c, +im.dataset.ph, api));
-      $('#cSpecs').onclick = () => specPage(c);
+      on('#cSpecs', () => specPage(c));
       if ($('#cExp')) $('#cExp').onclick = () => D.cat.familyPage(c.cfg.famId, c.year);
       if ($('#cRank') && D.cat) D.cat.myRank(c).then(G => { const el = $('#cRank'); if (!G || !G.length || !el || !el.isConnected) return; el.innerHTML = '<div class="tiny dim3" style="margin:12px 2px 6px">Combined ' + (G[0].mpge ? 'MPGe' : 'fuel economy') + ' (EPA): ' + esc(D.fmt.spec(G[0].val, G[0].mpge ? 'MPGe' : 'mpg')) + '</div><div class="list">' + G.map(g => row(esc(g.n), '#' + g.pos + ' <span class="dim">of ' + D.fmt.n(g.count) + '</span>')).join('') + '</div><p class="tiny dim3" style="margin:6px 2px 0">Ranked against EPA-listed configurations. Ties share a place.</p>'; }).catch(() => { });
-      $('#cBuild').onclick = () => buildSheet(c, api);
-      $('#cDyno').onclick = () => dynoSheet(c, api);
-      $('#cMt').onclick = () => maintSheet(c, null, api);
+      on('#cBuild', () => buildSheet(c, api));
+      on('#cDyno', () => dynoSheet(c, api));
+      on('#cMt', () => maintSheet(c, null, api));
       api.body.querySelectorAll('[data-mt]').forEach(x => x.onclick = () => maintSheet(c, (c.maint || []).find(m => m.id === x.dataset.mt), api));
       api.body.querySelectorAll('[data-mod]').forEach(x => x.onclick = () => modSheet(c, (c.mods || []).find(m => m.id === x.dataset.mod), api));
-      $('#cDel').onclick = () => D.confirmSheet({ title: 'Remove ' + esc(D.st.carName(c)) + '?', body: 'Its build sheet, maintenance log and photos are deleted from this device. Drives and performance runs stay in your history.', ok: 'Remove', danger: true }, () => { S.cars = S.cars.filter(x => x.id !== c.id); if (S.active === c.id) S.active = S.cars[0] ? S.cars[0].id : null; D.save(); api.close(); D.refreshTab(); D.drive.refresh(); });
+      on('#cDel', () => D.confirmSheet({ title: 'Remove ' + esc(D.st.carName(c)) + '?', body: 'Its build sheet, maintenance log and photos are deleted from this device. Drives and performance runs stay in your history.', ok: 'Remove', danger: true }, () => { S.cars = S.cars.filter(x => x.id !== c.id); if (S.active === c.id) S.active = S.cars[0] ? S.cars[0].id : null; D.save(); api.close(); D.refreshTab(); D.drive.refresh(); }));
     } });
   }
+  const TAB = {};
   const row = (k, v) => '<div class="li"><div class="grow dim">' + k + '</div><div class="v" style="color:var(--ink)">' + v + '</div></div>';
 
   function best(runs, id) { let b = null; runs.forEach(r => { const x = r.results[id]; if (x && !x.lift && x.val != null && (!b || x.val < b.r.val)) b = { r: x, run: r }; }); return b; }
@@ -93,6 +98,25 @@
     h += '<div class="l">Weight</div><div class="n">' + claim(f.lb != null ? D.fmt.n(f.lb) + ' lb' : null, est.includes('lb')) + '</div><div class="n">' + dash + '</div><div class="n">' + dash + '</div></div>';
     h += '<p class="tiny dim3" style="margin:10px 0 0">Factory: manufacturer figures' + (f.z62 ? ' (*0–62 mph claim)' : '') + (!c.vid ? ', entered by you' : '') + '. This build: what you have logged. Measured: your best DRIVE run on the ' + esc(b.name) + ' build, with its source.</p>';
     return h;
+  }
+  // the few figures that matter, only the ones we have; your measured best sits next to the factory figure
+  function specList(c, f, b, runs, cfx) {
+    const bRuns = runs.filter(r => r.build === b.id), est = f.est || [];
+    const m60 = best(bRuns, '0-60'), mq = best(bRuns, 'quarter');
+    const dy = (c.dyno || []).filter(x => x.build === b.id).sort((x, y) => y.whp - x.whp)[0];
+    const mine = (m, id) => m ? ' <span class="mybest">' + D.perf.fmtRes(m.r, D.perf.tById(id)) + ' yours</span>' : '';
+    const R = [];
+    if (f.hp != null || b.hp || dy) R.push(['Power', [f.hp != null ? f.hp + ' hp' + (est.includes('hp') ? ' (est.)' : '') : null, b.hp ? 'build ' + b.hp + ' hp' : null, dy ? 'dyno ' + dy.whp + ' whp' : null].filter(Boolean).join(' · ')]);
+    if (f.tq != null) R.push(['Torque', f.tq + ' lb-ft']);
+    if (f.z60 != null || m60) R.push(['0–60 mph', (f.z60 != null ? f.z60 + ' s' + (f.z62 ? ' (0–62)' : '') : '') + mine(m60, '0-60')]);
+    if (f.qm != null || mq) R.push(['¼ mile', (f.qm != null ? f.qm + ' s' : '') + mine(mq, 'quarter')]);
+    if (f.engine) R.push(['Engine', esc(f.engine)]);
+    if (f.drive) R.push(['Drive', esc(f.drive)]);
+    if (f.lb != null) R.push(['Weight', D.fmt.n(f.lb) + ' lb' + (est.includes('lb') ? ' (est.)' : '')]);
+    if (cfx.gen) R.push(['Generation', esc(D.genName(cfx.gen.label))]);
+    if (cfx.trim) R.push(['Trim', esc(cfx.trim)]);
+    if (!R.length) return '<p class="dim small" style="margin:0">No figures for this car yet. Tap All specs to add them.</p>';
+    return '<div class="list">' + R.map(r => row(r[0], r[1])).join('') + '</div>';
   }
   function mres(m, id) { if (!m) return '<span class="dim3">—</span>'; const T = D.perf.tById(id); return '<button data-act="openRun" data-id="' + m.run.id + '" style="text-align:left;font:inherit;color:inherit">' + D.perf.fmtRes(m.r, T) + '<div class="src">' + esc(D.perf.SRC[m.run.src].n.toUpperCase()) + '</div></button>'; }
 

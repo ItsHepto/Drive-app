@@ -840,3 +840,9 @@ html[data-app-theme=light] .ph-img .sil[data-l]{background:color-mix(in srgb,var
 /* never show alt text over a car photo that is still loading or failed (the silhouette fallback takes over) */
 .ph-img img{color:transparent;font-size:0}
 .ph-img:has(.cr) .ill{display:none}
+/* car page */
+.cact{margin-top:16px;gap:8px;align-items:center}
+.curpill{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;background:var(--s2);color:var(--ink2);font-size:13px;font-weight:600}
+.curpill svg{width:15px;height:15px;color:var(--green)}
+.ctabs{margin-top:16px;position:sticky;top:calc(var(--st) + 52px);z-index:3}
+.mybest{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:rgba(50,215,75,.14);color:var(--green);font-size:12px;font-weight:600}
