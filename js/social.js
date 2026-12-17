@@ -62,6 +62,7 @@
       out.push({ id: 'r-' + r.id, lat: r.lat, lon: r.lon, z: 10, anchor: 'bottom', cls: 'mk-rp' + (r.local ? ' loc' : ''), html: '<div class="rp" style="--k:' + k.c + '">' + D.ic(k.ic) + '</div>', onTap: () => reportCard(r) });
     });
     V.M.setMarkers(out);
+    const CM = D.cockpit && D.cockpit.map && D.cockpit.map(); if (CM && CM.setMarkers) CM.setMarkers(out.map(o => Object.assign({}, o, { onTap: o.id[0] === 'r' ? o.onTap : null })));
     chip();
   }
   function chip() {

@@ -514,5 +514,13 @@ html[data-app-theme=light] .badge.acc{color:#1e5fd8}
 /* studio-composited reference photos: never crop the car; fade into a matching backdrop */
 .ph-img.studio{background:radial-gradient(90% 70% at 50% 38%,#272b33 0%,#14161b 55%,#0b0c0f 100%)}
 .ph-img.studio img{object-fit:contain;object-position:50% 62%;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%,#000 88%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 16%,#000 88%,transparent 100%)}
-.hero .ph-img.studio img{object-position:50% 58%;transform:scale(1.18);transform-origin:50% 60%}
+.hero .ph-img.studio img{object-position:50% 56%;transform:scale(1.04);transform-origin:50% 56%}
+.hero .ph-img .credit{bottom:auto;top:calc(var(--st) + 60px)}
+.gcar .ph-img.studio img{transform:scale(1.1)}
 html[data-app-theme=light] .ph-img.studio{background:radial-gradient(90% 70% at 50% 38%,#272b33 0%,#14161b 55%,#0b0c0f 100%)}
+body:has(.cockpit) #sheets{z-index:75}
+.cockpit .rbtn.ckr{position:absolute;bottom:calc(var(--sb) + 110px);right:calc(var(--sr) + 16px);z-index:2}
+.hero .ph-img.studio{background:radial-gradient(80% 45% at 50% 52%,#1d2027 0%,#0e1014 70%,#0b0c0f 100%)}
+.hero .ph-img.studio img{-webkit-mask-image:radial-gradient(75% 62% at 50% 56%,#000 55%,transparent 100%);mask-image:radial-gradient(75% 62% at 50% 56%,#000 55%,transparent 100%)}
+.hero .ph-img.studio img{position:absolute;left:0;top:54%;width:100%;height:auto;object-fit:fill;transform:translateY(-50%) scale(1.05);-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 30%,#000 82%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 30%,#000 82%,transparent 100%)}
+.hero .ph-img.studio{background:radial-gradient(70% 38% at 50% 46%,#1f232a 0%,#101216 75%,#0b0c0f 100%)}

@@ -19,6 +19,7 @@
     const car = D.st.car();
     el.querySelector('#ckCar').textContent = car ? D.st.carName(car) : '';
     el.querySelector('#ckBuild').textContent = car ? D.st.currentBuild(car).name + ' build' : '';
+    el.insertAdjacentHTML('beforeend', '<button class="rbtn ckr" id="ckRep" aria-label="Report police, crash or hazard">' + D.ic('report') + '</button>'); el.querySelector('#ckRep').onclick = () => D.social && D.social.reportSheet();
     el.querySelector('#ckX').onclick = () => { if (moving()) { D.toast('Available when stopped', 'lock', { ms: 1400 }); return; } close(); };
     el.querySelector('#ckT').onclick = () => { if (moving()) { D.toast('Available when stopped', 'lock', { ms: 1400 }); return; } const i = THEMES.findIndex(t => t[0] === D.S.settings.cockpit); D.S.settings.cockpit = THEMES[(i + 1) % THEMES.length][0]; D.save(); close(); open(); };
     try { if (D.S.settings.cockpit !== 'minimal') { M = await D.mapview.create(el.querySelector('#ckMap'), { center: D.gps.state.last || D.rec.state.L, zoom: 15.5, interactive: false }); M.follow(true, true); } } catch (e) { D.err('cockpit map', e); }
@@ -57,5 +58,5 @@
   }
   const esc = s => D.esc(s);
   D.on('cockpit', open);
-  D.cockpit = { open, close, update, isOpen: () => !!el, THEMES };
+  D.cockpit = { open, close, update, isOpen: () => !!el, THEMES, map: () => M };
 })(window.D);
