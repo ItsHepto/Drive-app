@@ -121,6 +121,14 @@
     });
     I.makes.sort((a, b) => a.name.localeCompare(b.name));
   }
+  // Best guess of a family's body style, for placeholder silhouettes only (never shown as a spec)
+  function famLook(famId, gen) {
+    const f = IDX && IDX.famById[famId]; if (!f) return { body: (gen && gen.body && gen.body[0]) || '', name: '' };
+    const r = (f.refs || []).map(id => D.vById(id)).find(Boolean);
+    const sg = !gen && GEN && GEN.byFam && GEN.byFam[famId] ? GEN.byFam[famId].gens.slice().reverse().find(x => x.body && x.body.length) : null;
+    const gb = (gen && gen.body && gen.body[0]) || (sg && sg.body[0]);
+    return { body: f.cls || (r && r.body) || gb || '', name: f.make + ' ' + f.name };
+  }
   // reference sheets for one family and model year
   function refsFor(f, year) { return (f.refs || []).map(id => D.vById(id)).filter(r => r && year >= r.yrs[0] && year <= r.yrs[1]); }
   async function shard(makeId) {
@@ -443,5 +451,5 @@
     };
   }
 
-  D.vds = { index, refsFor, shard, configs, familyYears, gens, genFor, wikiArticle, commonsPhoto, photo, vpic, vpicMakes, vpicModels, vpicModelsAll, adapter, ADAPTERS, referenceFor, flatten, specs, search, parseQ, cfgLabel, engineText, transOf, driveOf, fuelOf, bodyOf, aspOf, submit, queue, diagnostics, clearCache: async () => { mem.clear(); await idbClear(); }, SRC, slug, norm, compact, stats: st };
+  D.vds = { index, refsFor, famLook, shard, configs, familyYears, gens, genFor, wikiArticle, commonsPhoto, photo, vpic, vpicMakes, vpicModels, vpicModelsAll, adapter, ADAPTERS, referenceFor, flatten, specs, search, parseQ, cfgLabel, engineText, transOf, driveOf, fuelOf, bodyOf, aspOf, submit, queue, diagnostics, clearCache: async () => { mem.clear(); await idbClear(); }, SRC, slug, norm, compact, stats: st };
 })(window.D);

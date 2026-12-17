@@ -46,19 +46,42 @@
     if (g && g.photo && g.photo.t960) return { src: g.photo.t960, srcset: g.photo.t500 ? g.photo.t500 + ' 500w, ' + g.photo.t960 + ' 960w' : null, credit: 'Representative · ' + D.genName(g.label) + ' · ' + (g.photo.author ? g.photo.author + ' · ' : '') + (g.photo.license || ''), ref: true, rep: true };
     return null;
   }
-  function imgFail(img) { const box = img.closest('.ph-img'); if (!box) return; box.classList.add('art', 'failed'); box.classList.remove('rep', 'studio'); img.remove(); box.querySelectorAll('.cr, .credit, .ill').forEach(n => n.remove()); box.insertAdjacentHTML('beforeend', '<div class="ill">ILLUSTRATION · PHOTO UNAVAILABLE</div>'); if (!box.querySelector('svg')) box.insertAdjacentHTML('afterbegin', D.art.carSVG({ id: 'x', body: 'sedan', name: '' }, { paint: '#8a8d92', kit: 0 })); }
+  /* Placeholder silhouettes (img/sil/*.png), tinted with the car's paint through a CSS mask */
+  const OFFROAD = /wrangler|g ?63|g-class|g ?550|bronco(?! sport)|defender|4runner|land cruiser|gladiator/i;
+  function silKind(body, name) {
+    const b = String(body || '').toLowerCase();
+    if (OFFROAD.test(name || '')) return 'offroad';
+    if (/pickup|truck|\bcab\b|supercrew|crew cab/.test(b)) return 'truck';
+    if (/van|minivan/.test(b)) return 'van';
+    if (/wagon|estate/.test(b)) return 'wagon';
+    if (/hatch/.test(b)) return 'hatch';
+    if (/suv|sport utility|crossover|box|mpv|multipurpose/.test(b)) return 'suv';
+    if (/coupe|roadster|convertible|cabrio|fastback|gt|hyper|mid|muscle|rear|wedge|two seat|minicompact/.test(b)) return 'sports';
+    return 'sedan';
+  }
+  // very dark paint would vanish on the dark card: lift it to a charcoal that still reads as black
+  function silPaint(c) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return '#8a8d92';
+    const n = parseInt(m[1], 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 58 ? '#3d4148' : '#' + m[1];
+  }
+  function silHTML(body, name, paint) {
+    const k = silKind(body, name); paint = silPaint(paint);
+    return '<div class="sil" style="--sc:' + esc(paint || '#8a8d92') + ';-webkit-mask-image:url(img/sil/' + k + '.png);mask-image:url(img/sil/' + k + '.png)" role="img" aria-label="' + esc((name ? name + ' · ' : '') + 'silhouette') + '"></div>';
+  }
+  function imgFail(img) { const box = img.closest('.ph-img'); if (!box) return; box.classList.add('art', 'failed'); box.classList.remove('rep', 'studio'); img.remove(); box.querySelectorAll('.cr, .credit, .ill').forEach(n => n.remove()); box.insertAdjacentHTML('beforeend', '<div class="ill">PHOTO UNAVAILABLE</div>'); if (!box.querySelector('.sil')) box.insertAdjacentHTML('afterbegin', silHTML(box.dataset.body || 'sedan', box.dataset.name || '', box.dataset.paint)); }
   function carImg(o) {
     // o: {car, vid, cls, credit:bool, eager}
     const car = o.car || null, vid = o.vid || (car && car.vid);
     const v = vid ? D.vById(vid) : null;
     const p = photoFor(car, vid);
     const alt = car ? D.st.carName(car) : v ? v.make + ' ' + v.model : 'Vehicle photo';
-    if (p) return '<div class="ph-img ' + (p.studio ? 'studio ' : '') + (p.rep ? 'rep ' : '') + (o.cls || '') + '"><img src="' + esc(p.src) + '"' + (p.srcset ? ' srcset="' + esc(p.srcset) + '" sizes="(max-width: 600px) 100vw, 600px"' : '') + ' alt="' + esc(alt) + '"' + (o.eager ? '' : ' loading="lazy"') + ' decoding="async" onerror="D.ui.imgFail(this)">' + (o.credit && p.credit ? '<div class="cr">' + esc(p.credit) + '</div>' : '') + (p.rep && o.label !== false ? '<div class="ill">REPRESENTATIVE</div>' : '') + '</div>';
     const f = car ? D.st.factory(car) : null;
-    const art = (v && (!car || !car.year || !v.yrs || (car.year >= v.yrs[0] && car.year <= v.yrs[1]))) ? v : { id: 'x', name: car ? D.st.carName(car) : 'Vehicle', body: (f && f.body) || (car && car.spec && car.spec.body) || 'sedan', color: '#8a8d92' };
+    const art = (v && (!car || !car.year || !v.yrs || (car.year >= v.yrs[0] && car.year <= v.yrs[1]))) ? v : { id: 'x', name: car ? D.st.carName(car) : 'Vehicle', body: (f && f.body) || (car && car.spec && car.spec.body) || (car && car.cfg && ((car.cfg.vin && car.cfg.vin.body) || (car.cfg.c && car.cfg.c.vc))) || (car && car.cfg && car.cfg.famId && D.vds ? D.vds.famLook(car.cfg.famId, car.cfg.gen).body : '') || 'sedan', color: '#8a8d92' };
     const col = car && car.colorHex ? car.colorHex : art.color;
+    if (p) return '<div class="ph-img ' + (p.studio ? 'studio ' : '') + (p.rep ? 'rep ' : '') + (o.cls || '') + '" data-body="' + esc(art.body || '') + '" data-name="' + esc(art.model ? art.make + ' ' + art.model : art.name || '') + '" data-paint="' + esc(col || '') + '"><img src="' + esc(p.src) + '"' + (p.srcset ? ' srcset="' + esc(p.srcset) + '" sizes="(max-width: 600px) 100vw, 600px"' : '') + ' alt="' + esc(alt) + '"' + (o.eager ? '' : ' loading="lazy"') + ' decoding="async" onerror="D.ui.imgFail(this)">' + (o.credit && p.credit ? '<div class="cr">' + esc(p.credit) + '</div>' : '') + (p.rep && o.label !== false ? '<div class="ill">REPRESENTATIVE</div>' : '') + '</div>';
     const hyd = car && car.cfg && car.cfg.famId && !(car.photos && car.photos.length) ? ' data-hydc="' + esc(car.id) + '"' + (o.credit ? ' data-cr="1"' : '') : '';
-    return '<div class="ph-img art ' + (o.cls || '') + '"' + hyd + '>' + D.art.carSVG(Object.assign({}, art), { paint: col, kit: 0 }) + (o.label !== false && o.credit ? '<div class="ill">ILLUSTRATION</div>' : '') + '</div>';
+    return '<div class="ph-img art ' + (o.cls || '') + '"' + hyd + '>' + silHTML(art.body, art.model ? art.make + ' ' + art.model : art.name, col) + (o.label !== false && o.credit ? '<div class="ill">PLACEHOLDER · ADD YOUR PHOTO</div>' : '') + '</div>';
   }
   function credit(vid) { const P = D.PHOTOS && D.PHOTOS[vid]; return P ? 'Photo: ' + P.a + ', ' + P.l + ', via Wikimedia Commons' : ''; }
 
@@ -159,5 +182,5 @@
   }
   function toggle(on, attrs) { return '<button class="tog' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" ' + (attrs || '') + '></button>'; }
 
-  D.ui = { push, pop, popAll, refreshPages, photoFor, carImg, imgFail, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
+  D.ui = { push, pop, popAll, refreshPages, photoFor, carImg, imgFail, silHTML, silKind, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
 })(window.D);

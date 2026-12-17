@@ -665,3 +665,8 @@ a .src-l{text-decoration:underline;text-decoration-color:var(--line2)}
 .hero .ph-img .cr{bottom:auto;top:calc(var(--st) + 60px);left:auto;right:12px;max-width:70%;text-align:right}
 .hero .ph-img .ill{bottom:auto;top:calc(var(--st) + 60px);left:auto;right:12px;color:rgba(255,255,255,.55)}
 .thumb .ill,.gcard .ill,.tile .ill,.gcol .ill{display:none}
+/* placeholder silhouettes (tinted with the car's paint) */
+.ph-img .sil{position:absolute;left:9%;right:9%;top:16%;bottom:13%;background:var(--sc,#8a8d92);-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center 70%;mask-position:center 70%;filter:drop-shadow(0 0 1px rgba(255,255,255,.28)) drop-shadow(0 10px 14px rgba(0,0,0,.45))}
+.ph-img.art{background:radial-gradient(110% 75% at 50% 105%,#2a2e35 0%,#15171b 50%,#0b0c0e 100%)}
+.thumb .sil,.gcard .thumb .sil,.res .thumb .sil{left:7%;right:7%;top:12%;bottom:10%;filter:none}
+html[data-app-theme=light] .ph-img.art{background:radial-gradient(110% 75% at 50% 105%,#e3e4e6 0%,#eef0f2 55%,#f6f6f4 100%)}
