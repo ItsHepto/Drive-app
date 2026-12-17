@@ -837,3 +837,6 @@ html[data-app-theme=light] .ph-img .sil[data-l]{background:color-mix(in srgb,var
 .bnopts button.on .sw{box-shadow:0 0 0 2.5px var(--acc)}
 .dcard .ph-img.bnr{aspect-ratio:16/10;height:auto;border-radius:18px}
 .gpsp{border:0;color:var(--ink);font-family:var(--ui);cursor:pointer}
+/* never show alt text over a car photo that is still loading or failed (the silhouette fallback takes over) */
+.ph-img img{color:transparent;font-size:0}
+.ph-img:has(.cr) .ill{display:none}

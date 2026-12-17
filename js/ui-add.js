@@ -171,8 +171,9 @@
     D.ui.push({ title: f.make + ' ' + f.name, render: api => {
       const gl = G && G.gens && G.gens.length ? G.gens : [];
       let h = '<div class="' + W + '">' + steps(1) + '<div class="kick" style="margin:2px 0 2px">' + esc(f.make.toUpperCase() + ' · ' + f.name.toUpperCase()) + '</div><h2 class="addh" style="margin-top:0">Which year is yours?</h2>';
-      if (gl.length) {
-        h += '<p class="tiny dim3" style="margin:0 2px 6px">Generations · tap one to narrow the years</p><div class="gtl bleed" style="margin:0 0 16px">' + gl.filter(g => g.years && (g.years[1] || NOW_Y) >= f.y0 - 1).map(g => '<button class="gcard' + (gen && gen.slug === g.slug ? ' on' : '') + '" data-g="' + esc(g.slug) + '">' + catImg({ famId: f.id, gen: g, cls: 'thumb' }) + '<b>' + esc(g.label) + '</b><span>' + yrsTxt(g) + '</span></button>').join('') + '</div>';
+      const glv = gl.filter(g => g.years && (g.years[1] || NOW_Y) >= f.y0 - 1);
+      if (glv.length > 1) {
+        h += '<p class="tiny dim3" style="margin:0 2px 6px">Not sure? Tap your generation to see its years</p><div class="gtl bleed" style="margin:0 0 16px">' + glv.map(g => '<button class="gcard' + (gen && gen.slug === g.slug ? ' on' : '') + '" data-g="' + esc(g.slug) + '">' + catImg({ famId: f.id, gen: g, cls: 'thumb' }) + '<b>' + esc(g.label) + '</b><span>' + yrsTxt(g) + '</span></button>').join('') + '</div>';
       }
       h += '<div class="ygrid">' + ys.slice().reverse().map(y => '<button data-y="' + y + '">' + y + '</button>').join('') + '</div>';
       const missing = []; for (let y = f.y0 - 1; y >= Math.max(1981, f.y0 - 3); y--) missing.push(y);
@@ -207,6 +208,13 @@
     const one = (v, n) => (v || []).slice(0, n || 2).map(x => String(x).replace(/[,;]\s*$/, '')).join(' · ');
     return [['Years', yrsTxt(g) + (g.yearsBasis ? ' (' + g.yearsBasis + ')' : '')], ['Body styles', one(g.body, 3)], ['Layout', one(g.layout, 2)], ['Length', one(g.length, 1)], ['Curb weight', one(g.weight, 2)], ['Built in', one((g.assembly || []).map(x => String(x).replace(/\s*\([^)]*\)/g, '')), 2)]].filter(r => r[1]);
   }
+  // spec from the chosen (or only) Wikipedia engine / gearbox option, marked as Wikipedia-sourced
+  function wikiSpec(e, t) {
+    const spec = { srcs: {} };
+    if (e) { spec.engine = e.main; spec.srcs.engine = 'wiki'; if (e.fuel) { spec.fuel = e.fuel; spec.srcs.fuel = 'wiki'; } const d = dispOf(e.main); if (d) { spec.disp = d; spec.srcs.disp = 'wiki'; } }
+    if (t) { spec.trans = t.main; spec.srcs.trans = 'wiki'; }
+    return e || t ? spec : undefined;
+  }
   async function chooseConfig(famId, year, opt) {
     opt = opt || {};
     const I = await D.vds.index(), f = I.famById[famId]; if (!f) return manual({});
@@ -215,8 +223,9 @@
     if (quick && quick.x && !opt.vin) {
       const [L0, G0] = quick.x, h0 = G0 && G0.hit || [];
       const g0 = opt.gen && h0.some(g => g.slug === opt.gen.slug) ? opt.gen : h0.length === 1 ? h0[0] : null;
-      const nothing = !L0.length && !D.vds.refsFor(f, year).length && h0.length <= 1 && !(g0 && (wikiOpts(g0.engine, true).length || wikiOpts(g0.transmission).length));
-      if (nothing) return confirmCar({ src: 'user', make: f.make, makeId: f.makeId, famId, famName: f.name, model: f.name, year, cfg: null, gen: g0 ? genSnap(g0, G0.all) : null, genPick: 'auto' });
+      const E0 = g0 ? wikiOpts(g0.engine, true) : [], T0 = g0 ? wikiOpts(g0.transmission) : [];
+      const nothing = !L0.length && !D.vds.refsFor(f, year).length && h0.length <= 1 && E0.length <= 1 && T0.length <= 1;
+      if (nothing) return confirmCar({ src: 'user', make: f.make, makeId: f.makeId, famId, famName: f.name, model: f.name, year, cfg: null, gen: g0 ? genSnap(g0, G0.all) : null, genPick: 'auto', spec: wikiSpec(E0[0], T0[0]) });
     }
     const page = D.ui.push({ title: year + ' ' + f.make + ' ' + f.name, render: api => {
       api.body.innerHTML = '<div class="cfhero" style="margin:0">' + catImg({ famId, year, gen: opt.gen, cls: 'wide' }) + '</div><div class="' + W + '">' + steps(2) + '<h2 class="addh">' + esc(year + ' ' + f.make + ' ' + f.name) + '</h2>' + skel(3) + '</div>';
@@ -239,11 +248,11 @@
         let h = '<div class="cfhero" style="margin:0">' + catImg({ famId, year, gen: gsel, cls: 'wide' }) + '</div><div class="' + W + '">' + steps(2);
         h += '<div class="kick" style="margin:2px 0 2px">' + esc(f.make.toUpperCase()) + '</div><h2 class="addh" style="margin:0 0 6px">' + esc(year + ' ' + f.name) + '</h2>';
         if (hits.length > 1) h += '<p class="small" style="margin:0 0 8px">' + year + ' spans more than one generation. <b>Which is yours?</b></p><div class="seg" id="cfG" style="margin-bottom:14px">' + hits.map(g => '<button data-g="' + esc(g.slug) + '" class="' + (gsel && gsel.slug === g.slug ? 'on' : '') + '">' + esc(g.label) + ' <small>' + yrsTxt(g) + '</small></button>').join('') + '</div>';
-        else if (gsel) h += '<p class="small dim" style="margin:0 0 14px">' + esc(D.genName(gsel.label)) + ' · ' + yrsTxt(gsel) + ' <a class="src-l src-wiki" href="' + esc(genSnap(gsel, G.all).url) + '" target="_blank" rel="noopener">Wikipedia</a></p>';
+        else if (gsel) h += '<p class="small dim" style="margin:0 0 14px">' + esc(D.genName(gsel.label)) + ' · ' + yrsTxt(gsel) + '</p>';
         if (vin) h += '<div class="note" style="margin-bottom:12px">' + D.verify.seal() + '<span>Your VIN decodes as a ' + esc([vin.dec.year, vin.dec.make, vin.dec.model, vin.dec.trim].filter(Boolean).join(' ')) + '.' + (L.length ? vin.compat.length ? ' Versions that match it are marked.' : ' None of these match its engine or drive exactly; choose the closest.' : '') + '</span></div>';
         // 1. EPA configurations (exact engine/transmission/drive combinations)
         if (L.length) {
-          h += '<h3 class="addq">Which one is yours? <span class="src-l src-epa">EPA</span></h3><div class="list">';
+          h += '<h3 class="addq">Which version?</h3><div class="list">';
           const ord = L.map((c, i) => ({ c, i, ok: vin ? vin.compat.includes(c.k) : null })).sort((a, b) => (b.ok === true) - (a.ok === true));
           h += ord.map(({ c, i, ok }) => {
             const t = D.vds.transOf(c.t), mpg = c.mpg && c.mpg[2] ? c.mpg[0] + '/' + c.mpg[1] + ' ' + (c.mpge ? 'MPGe' : 'mpg') : '';
@@ -252,20 +261,22 @@
         }
         // 2. DRIVE reference sheets (one published version each)
         if (R.length && !L.length) {
-          h += '<h3 class="addq">' + (wiki ? 'Is it one of these?' : 'Which one is yours?') + ' <span class="src-l src-ref">Spec sheet</span></h3><div class="list">' + R.map(r => '<button class="cfrow" data-ref="' + esc(r.id) + '"><div class="grow"><div class="ct">' + esc(r.model + (r.trim && r.trim !== 'Base' ? ' ' + r.trim : '')) + '</div><div class="cs">' + esc([r.engine, r.trans, r.drive].filter(Boolean).join(' · ')) + '</div><div class="cm">' + esc(r.gen || '') + '</div></div>' + D.ic('chev', 'chev') + '</button>').join('') + '</div>';
+          h += '<h3 class="addq">Which version?</h3><div class="list">' + R.map(r => '<button class="cfrow" data-ref="' + esc(r.id) + '"><div class="grow"><div class="ct">' + esc(r.model + (r.trim && r.trim !== 'Base' ? ' ' + r.trim : '')) + '</div><div class="cs">' + esc([r.engine, r.trans, r.drive].filter(Boolean).join(' · ')) + '</div><div class="cm">' + esc(r.gen || '') + '</div></div>' + D.ic('chev', 'chev') + '</button>').join('') + '</div>';
         }
         // 3. Wikipedia engine + gearbox lists for the generation
+        const showE = E.length > 1, showT = T.length > 1;
         if (wiki) {
           const dd = vin && vin.dec && vin.dec.disp;
-          h += '<h3 class="addq">' + (R.length ? 'Otherwise, which engine?' : 'Which engine?') + ' <span class="src-l src-wiki">Wikipedia</span></h3>';
-          h += '<div class="wopts" id="cfE">' + E.map((o, i) => { const vm = dd && dispOf(o.main) && Math.abs(dispOf(o.main) - dd) < 0.11; return '<button class="wopt' + (pickE === i ? ' on' : '') + '" data-e="' + i + '"><i></i><div class="grow"><b>' + esc(o.main) + (vm ? ' <span class="vtag">VIN size</span>' : '') + '</b>' + (o.hint || (multiFuel && o.fuel) ? '<small>' + esc([multiFuel ? o.fuel : '', o.hint].filter(Boolean).join(' · ')) + '</small>' : '') + '</div></button>'; }).join('') + '</div>';
-          if (T.length) h += '<h3 class="addq" style="margin-top:22px">Gearbox</h3><div class="wopts" id="cfT">' + T.map((o, i) => '<button class="wopt' + (pickT === i ? ' on' : '') + '" data-t="' + i + '"><i></i><div class="grow"><b>' + esc(o.main) + '</b>' + (o.hint ? '<small>' + esc(o.hint) + '</small>' : '') + '</div></button>').join('') + '</div>';
+          if (showE) h += '<h3 class="addq"' + (R.length ? ' style="margin-top:22px"' : '') + '>' + (R.length ? 'Or choose your engine' : 'Which engine?') + '</h3>';
+          if (showE) h += '<div class="wopts" id="cfE">' + E.map((o, i) => { const vm = dd && dispOf(o.main) && Math.abs(dispOf(o.main) - dd) < 0.11; return '<button class="wopt' + (pickE === i ? ' on' : '') + '" data-e="' + i + '"><i></i><div class="grow"><b>' + esc(o.main) + (vm ? ' <span class="vtag">VIN size</span>' : '') + '</b>' + (o.hint || (multiFuel && o.fuel) ? '<small>' + esc([multiFuel ? o.fuel : '', o.hint].filter(Boolean).join(' · ')) + '</small>' : '') + '</div></button>'; }).join('') + '</div>';
+          if (showT) h += '<h3 class="addq" style="margin-top:22px">' + (showE || !R.length ? 'Gearbox' : 'Or choose your gearbox') + '</h3><div class="wopts" id="cfT">' + T.map((o, i) => '<button class="wopt' + (pickT === i ? ' on' : '') + '" data-t="' + i + '"><i></i><div class="grow"><b>' + esc(o.main) + '</b>' + (o.hint ? '<small>' + esc(o.hint) + '</small>' : '') + '</div></button>').join('') + '</div>';
         } else if (!L.length && !R.length) {
           h += '<div class="empty sm"><b>' + (hits.length > 1 && !gsel ? 'Choose the generation above' : 'No version list for this model yet') + '</b><span>' + (hits.length > 1 && !gsel ? 'Then pick the engine and gearbox.' : 'You can still add it and enter the engine yourself on the next screen.') + '</span></div>';
         }
         if (err) h += '<div class="note warn">' + D.ic('warn') + '<span>Couldn\'t load versions (' + esc(err.message || 'offline') + ').</span></div>';
-        h += '<p style="text-align:center;margin:20px 0 ' + (wiki || (!L.length && !R.length) ? '96px' : '30px') + '"><button class="lnk" id="cfMan">My version isn\'t listed</button></p>';
-        if (wiki || (!L.length && !R.length)) h += '<div class="addbar"><button class="btn block" id="cfGo">' + (wiki ? (pickE < 0 && pickT < 0 ? 'Skip · continue' : 'Continue') : 'Continue') + '</button></div>';
+        const bar = wiki || (!L.length && !R.length), choice = showE || showT;
+        h += bar && !choice && R.length ? '<div style="height:96px"></div>' : '<p style="text-align:center;margin:20px 0 ' + (bar ? '96px' : '30px') + '"><button class="lnk" id="cfMan">My version isn\'t listed</button></p>';
+        if (bar) h += '<div class="addbar"><button class="btn block" id="cfGo">' + (choice ? (pickE < 0 && pickT < 0 ? 'Not sure · continue' : 'Continue') : R.length ? 'A different version · continue' : 'Continue') + '</button></div>';
         h += '</div>';
         const sc = api.el.scrollTop; api.body.innerHTML = h; api.el.scrollTop = sc;
         const needGen = () => { if (hits.length > 1 && !gsel) { D.toast('Choose the generation first', 'info'); api.body.querySelector('#cfG').classList.add('shake'); return true; } };
@@ -279,12 +290,10 @@
         if (go) go.onclick = () => {
           if (needGen()) return;
           if (!wiki) return manual(Object.assign(base(), { model: f.name }));
-          const e = E[pickE], t = T[pickT], spec = { srcs: {} };
-          if (e) { spec.engine = e.main; spec.srcs.engine = 'wiki'; if (e.fuel) { spec.fuel = e.fuel; spec.srcs.fuel = 'wiki'; } const d = dispOf(e.main); if (d) { spec.disp = d; spec.srcs.disp = 'wiki'; } }
-          if (t) { spec.trans = t.main; spec.srcs.trans = 'wiki'; }
+          const spec = wikiSpec(E[pickE], T[pickT]) || { srcs: {} };
           confirmCar(Object.assign(base(), { src: vin ? 'vin' : 'user', model: f.name, cfg: null, spec }));
         };
-        api.body.querySelector('#cfMan').onclick = () => manual(Object.assign(base(), { model: f.name }));
+        if (api.body.querySelector('#cfMan')) api.body.querySelector('#cfMan').onclick = () => manual(Object.assign(base(), { model: f.name }));
       };
       draw();
     }
@@ -300,9 +309,10 @@
       let L = m.fams.slice(); if (year) L = L.filter(f => f.years.includes(year));
       const draw = () => {
         const qq = D.vds.norm(q); const LL = qq ? L.filter(f => D.vds.norm(f.name + ' ' + f.models.join(' ')).includes(qq)) : L;
-        const live = LL.filter(f => f.y1 >= NOW_Y - 1).sort((a, b) => b.n - a.n), past = LL.filter(f => f.y1 < NOW_Y - 1).sort((a, b) => b.y1 - a.y1 || a.name.localeCompare(b.name));
+        const split = LL.length > 6 && !qq;
+        const live = split ? LL.filter(f => f.y1 >= NOW_Y - 1).sort((a, b) => b.n - a.n) : LL.slice().sort((a, b) => b.y1 - a.y1 || b.n - a.n), past = split ? LL.filter(f => f.y1 < NOW_Y - 1).sort((a, b) => b.y1 - a.y1 || a.name.localeCompare(b.name)) : [];
         const row = f => '<button class="vpick" data-f="' + esc(f.id) + '">' + catImg({ famId: f.id, cls: 'thumb' }) + '<div class="grow"><div style="font-weight:650">' + esc(f.name) + '</div><div class="small dim">' + (year ? year : rangeTxt(f)) + (f.cls ? ' · ' + esc(f.cls) : '') + '</div></div>' + D.ic('chev', 'chev') + '</button>';
-        return (live.length ? '<div class="kick" style="margin:14px 0 6px">' + (year ? year + ' models' : 'Current and recent') + '</div>' + live.map(row).join('') : '') + (past.length ? '<div class="kick" style="margin:18px 0 6px">' + (year ? '' : 'Earlier models') + '</div>' + past.map(row).join('') : '') + (!LL.length ? '<div class="empty sm"><b>No models match</b></div>' : '');
+        return (live.length ? '<div class="kick" style="margin:14px 0 6px">' + (year ? year + ' models' : split ? 'Current and recent' : 'Models') + '</div>' + live.map(row).join('') : '') + (past.length ? '<div class="kick" style="margin:18px 0 6px">' + (year ? '' : 'Earlier models') + '</div>' + past.map(row).join('') : '') + (!LL.length ? '<div class="empty sm"><b>No models match</b></div>' : '');
       };
       api.body.innerHTML = '<div class="' + W + '"><div class="mkhead">' + D.ui.logo(m.id, m.name) + '<div class="grow"><h2 class="addh" style="margin:0">' + esc(m.name) + '</h2><div class="kick" style="margin-top:3px">' + (year ? year + ' · ' : '') + m.nFam + (m.nFam === 1 ? ' model family · ' : ' model families · ') + m.y0 + '–' + m.y1 + '</div></div><button class="ibtn sm fav' + (fav ? ' on' : '') + '" id="mFav" aria-label="Favorite manufacturer">' + D.ic('star') + '</button></div><div class="search" style="margin-bottom:6px"><span>' + D.ic('search') + '</span><input class="inp" id="mQ" placeholder="Find a ' + esc(m.name) + ' model" autocomplete="off"></div><div id="mL">' + draw() + '</div><p style="text-align:center;margin:18px 0 30px"><button class="lnk" id="mMan">Model not listed?</button></p><div id="mVp"></div></div>';
       const bind = () => api.body.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const f = I.famById[b.dataset.f]; if (year) chooseConfig(f.id, year, {}); else pickYear(f, f.years); });
@@ -476,11 +486,15 @@
       if (ref && (c.year >= ref.yrs[0] && c.year <= ref.yrs[1])) { if (ref.hp) R.push(['Power', ref.hp + ' hp (maker\'s figure)', false]); if (ref.z60c) R.push(['0–60 mph', ref.z60c + ' s (maker\'s claim)', false]); }
       const srcTxt = cf.src === 'vin' ? 'Identified by VIN' : cf.src === 'epa' ? 'From the EPA catalog' : cf.src === 'ref' ? 'From the DRIVE spec sheet' : cf.famId ? 'Chosen by you' : 'Entered by you';
       let h = '<div class="cfhero" style="margin:0" id="dHero">' + D.ui.carImg({ car: c, credit: true, eager: true }) + '</div><div class="' + W + '">' + steps(3);
-      h += '<div class="kick" style="margin:2px 0 2px">' + esc(srcTxt) + '</div><h2 class="addh" style="margin:0 0 4px">' + esc(D.st.carName(c)) + '</h2>';
+      const line = [f.engine, f.drive, cf.c && cf.c.mpg ? cf.c.mpg[2] + ' mpg combined' : cf.c && cf.c.evr ? cf.c.evr + ' mi range' : ''].filter(Boolean).join(' · ');
+      h += '<h2 class="addh" style="margin:0 0 4px">' + esc(D.st.carName(c)) + '</h2>' + (line ? '<p class="dim" style="margin:0 0 6px">' + esc(line) + '</p>' : '');
       if (c.vinv) h += '<div style="margin:6px 0 10px">' + (c.vinv.match === 'match' ? D.verify.badge(1) + ' <span class="small dim">checked on this iPhone</span>' : '<div class="note warn">' + D.ic('warn') + '<span>' + (c.vinv.cmp.issues.length ? 'The VIN doesn\'t agree with this version: ' + esc(c.vinv.cmp.issues.join('; ')) + '. No VIN badge until that\'s resolved.' : 'The VIN couldn\'t be fully matched to this version, so no badge yet.') + '</span></div>') + '</div>';
-      h += '<div style="height:8px"></div>';
-      h += '<div class="list cfl">' + R.filter(r => r[1] != null && r[1] !== '').map(r => '<div class="li"><div class="grow dim">' + r[0] + '</div><div class="v">' + esc(String(r[1])) + (r[2] ? ' <span class="vtag">VIN</span>' : r[3] === 'wiki' ? ' <span class="src-l src-wiki">Wikipedia</span>' : '') + '</div></div>').join('') + '</div>';
-      if (cf.gen) { const GF = genFacts(cf.gen).filter(r => r[0] !== 'Years'); if (GF.length) h += '<div class="addsec">' + esc(D.genName(cf.gen.label)) + ' <span class="src-l src-wiki">Wikipedia</span></div><div class="list facts">' + GF.map(r => '<div class="li"><div class="dim">' + r[0] + '</div><div class="v">' + esc(r[1]) + '</div></div>').join('') + '</div>'; }
+      h += '<div style="height:10px"></div>';
+      // everything else is one tap away, not in the way
+      const GF = cf.gen ? genFacts(cf.gen).filter(r => r[0] !== 'Years') : [];
+      h += '<details class="more" id="dSpec"><summary><span class="grow"><b>Specs</b><small>' + esc(srcTxt) + (us.engine === 'wiki' || us.trans === 'wiki' || GF.length ? ' · some details from Wikipedia' : '') + '</small></span>' + D.ic('chev', 'chev') + '</summary><div class="morein">' +
+        '<div class="list cfl">' + R.filter(r => r[1] != null && r[1] !== '').map(r => '<div class="li"><div class="grow dim">' + r[0] + '</div><div class="v">' + esc(String(r[1])) + (r[2] ? ' <span class="vtag">VIN</span>' : '') + '</div></div>').join('') + '</div>' +
+        (GF.length ? '<div class="addsec">' + esc(D.genName(cf.gen.label)) + '</div><div class="list facts">' + GF.map(r => '<div class="li"><div class="dim">' + r[0] + '</div><div class="v">' + esc(r[1]) + '</div></div>').join('') + '</div>' : '') + '</div></details>';
       h += '<details class="more" id="dMore"><summary><span class="grow"><b>Personalize</b><small>Photo, trim, color, mileage, plate, VIN</small></span>' + D.ic('chev', 'chev') + '</summary><div class="morein"><button class="btn ghost block" id="dPh" style="margin-bottom:14px">' + D.ic('camera') + 'Add a photo of your car</button>' +
         '<div class="field"><label>Trim' + (cf.trimSrc === 'vin' ? ' · from your VIN' : '') + '</label><input class="inp" id="cTrim" value="' + esc(cf.trim || '') + '" placeholder="e.g. Premium Plus, Si, Lariat"' + (cf.trimSrc === 'vin' ? ' readonly' : '') + '></div>' + D.garage._form.detailsForm(c, false) + '</div></details>';
       h += '<div style="height:96px"></div><div class="addbar"><button class="btn block" id="dGo">' + D.ic('plus') + 'Add to garage</button></div></div>';
