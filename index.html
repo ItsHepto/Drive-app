@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-app-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>DRIVE</title>
+<meta name="claude:search" content="DRIVE is a mobile web app for people who drive real cars. It records drives with the phone's GPS on a live map and keeps a garage of your vehicles with photos, build sheets, modifications and maintenance. It also times closed-course performance runs with honest uncertainty, ranks and compares cars from a reference database, and organizes convoys and car meets. A clearly labelled demo mode replays sample GPS trips. Deep black, premium automotive design.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DRIVE">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;650;700&family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="boot" class="boot"><div><div class="wm">DRIVE</div><div class="bar"><i></i></div></div></div>
+<div id="app" class="app" hidden>
+  <main id="screens">
+    <section class="screen" id="scr-drive" data-tab="drive"></section>
+    <section class="screen" id="scr-garage" data-tab="garage"></section>
+    <section class="screen" id="scr-perf" data-tab="perf"></section>
+    <section class="screen" id="scr-community" data-tab="community"></section>
+    <section class="screen" id="scr-profile" data-tab="profile"></section>
+  </main>
+  <nav id="tabbar" class="tabbar" aria-label="Main"></nav>
+</div>
+<div id="pages"></div>
+<div id="sheets"></div>
+<div id="toasts" aria-live="polite"></div>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="js/util.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/carart.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/world.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/state.js"></script>
+<script src="js/gps.js"></script>
+<script src="js/perf.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/mapview.js"></script>
+<script src="js/ui-core.js"></script>
+<script src="js/photos.js"></script>
+<script src="js/ui-drive.js"></script>
+<script src="js/cockpit.js"></script>
+<script src="js/ui-garage.js"></script>
+<script src="js/ui-perf.js"></script>
+<script src="js/ui-community.js"></script>
+<script src="js/ui-profile.js"></script>
+<script src="js/onboard.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

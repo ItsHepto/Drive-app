@@ -1,0 +1,88 @@
+/* DRIVE — app state: real (persisted) vs demo (in-memory, regenerated), coverage cells, milestones */
+(function (D) {
+  'use strict';
+  const VER = 2;
+  function fresh() {
+    return {
+      v: VER, created: Date.now(), onboarded: false,
+      profile: { name: '', handle: '', photo: null, bio: '', favBrand: null, home: '' },
+      settings: { units: 'imperial', theme: 'dark', mapStyle: 'auto', cockpit: 'graphite', autoPause: true, wakeLock: true, geocode: false, analytics: false, haptics: true, sound: true, rollout: false },
+      privacy: { privateProfile: true, hidePlate: true, homeZone: { on: true, r: 400, lat: null, lon: null }, shareRoutes: false, convoyShare: false },
+      cars: [], active: null,
+      trips: [], perf: [], places: { saved: [], meets: [] }, convoys: [], posts: [], follows: [],
+      goals: {}, miles: {}, seen: {}, analytics: { events: [], funnel: {} }
+    };
+  }
+  function migrate(s) {
+    if (!s || s.v !== VER) return null; // v1 (game) saves are not carried into the real-car app
+    const f = fresh();
+    (function fill(t, src) { Object.keys(src).forEach(k => { if (t[k] === undefined) t[k] = src[k]; else if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && t[k] && typeof t[k] === 'object') fill(t[k], src[k]); }); })(s, f);
+    return s;
+  }
+  /* coverage cells live outside the main save (they grow large) */
+  const CK = 'drive.cells.v2';
+  let cellSet = null, demoCells = new Set();
+  function cells() {
+    if (D.S && D.S.demo) return demoCells;
+    if (!cellSet) { cellSet = new Set(); try { const raw = localStorage.getItem(CK); if (raw) raw.split(',').forEach(k => k && cellSet.add(k)); } catch (e) { } }
+    return cellSet;
+  }
+  function addCells(set) {
+    const c = cells(); set.forEach(k => c.add(k));
+    if (D.S && D.S.demo) return;
+    try { localStorage.setItem(CK, Array.from(c).join(',')); } catch (e) { D.err('cells save', e); }
+  }
+  function wipeCells() { cellSet = new Set(); try { localStorage.removeItem(CK); } catch (e) { } }
+  D.store2 = { fresh, migrate, cells, addCells, wipeCells, setDemoCells: s => { demoCells = s; } };
+
+  /* ---------- helpers over the current state ---------- */
+  const car = id => D.S.cars.find(c => c.id === (id || D.S.active)) || null;
+  const carSpec = c => c && c.vid ? D.vById(c.vid) : null;
+  // A car's display spec: factory database values overlaid by the owner's corrections
+  function factory(c) { const v = carSpec(c) || {}; return Object.assign({}, v, c && c.spec || {}); }
+  function carName(c, short) {
+    if (!c) return '';
+    const f = factory(c);
+    const base = (c.year || f.year || '') + ' ' + (f.make || '') + ' ' + (f.model || '');
+    return short ? (f.model || c.nick || 'Car') : (base.trim() + (f.trim && f.trim !== 'Base' ? ' ' + f.trim : ''));
+  }
+  function currentBuild(c) { return c && c.builds && c.builds.length ? c.builds[c.builds.length - 1] : { id: 'stock', name: 'Stock' }; }
+  function odometer(c) { if (!c) return null; if (c.odo == null) return null; return Math.round(c.odo + (c.trackedMi || 0)); }
+  function tripsFor(id) { return D.S.trips.filter(t => t.car === id); }
+  function totals(list) {
+    list = list || D.S.trips;
+    const r = { trips: list.length, dist: 0, moving: 0, gain: 0, newDist: 0 };
+    list.forEach(t => { r.dist += t.dist; r.moving += t.moving; r.gain += t.gain || 0; r.newDist += t.newDist || 0; });
+    return r;
+  }
+  function weekTrips() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return D.S.trips.filter(t => t.t0 >= d.getTime()); }
+  D.st = { car, carSpec, factory, carName, currentBuild, odometer, tripsFor, totals, weekTrips };
+
+  /* ---------- milestones (genuine, recorded events only; never speed) ---------- */
+  const MS = [
+    { id: 'first-drive', t: 'First recorded drive', d: 'Record a drive with GPS', test: X => X.trips >= 1 },
+    { id: 'ten-drives', t: 'Ten drives', d: 'Record 10 drives', test: X => X.trips >= 10, goal: X => [X.trips, 10] },
+    { id: '100mi', t: '100 miles logged', d: 'Record 100 miles', test: X => X.mi >= 100, goal: X => [X.mi, 100] },
+    { id: '1000mi', t: '1,000 miles logged', d: 'Record 1,000 miles', test: X => X.mi >= 1000, goal: X => [X.mi, 1000] },
+    { id: 'roads-25', t: 'Explorer', d: 'Drive 25 miles of roads new to you', test: X => X.newMi >= 25, goal: X => [X.newMi, 25] },
+    { id: 'climb', t: 'Mountain roads', d: 'Climb 1,000 m in recorded drives', test: X => X.gain >= 1000, goal: X => [X.gain, 1000] },
+    { id: 'garage', t: 'In the garage', d: 'Register your car', test: X => X.cars >= 1 },
+    { id: 'photo', t: 'Portrait', d: 'Add a photo of your car', test: X => X.photos >= 1 },
+    { id: 'first-mod', t: 'First modification', d: 'Log a modification', test: X => X.mods >= 1 },
+    { id: 'maint', t: 'Looked after', d: 'Log a maintenance record', test: X => X.maint >= 1 },
+    { id: 'first-run', t: 'First timed run', d: 'Record a closed-course performance run', test: X => X.runs >= 1 },
+    { id: 'convoy', t: 'Convoy', d: 'Complete a convoy drive', test: X => X.convoys >= 1 },
+    { id: 'meet', t: 'Meet regular', d: 'Save 3 car meets', test: X => X.meets >= 3, goal: X => [X.meets, 3] }
+  ];
+  function msStats() {
+    const S = D.S, tt = totals();
+    return { trips: S.trips.length, mi: tt.dist / 1609.344, newMi: tt.newDist / 1609.344, gain: tt.gain, cars: S.cars.length, photos: S.cars.reduce((a, c) => a + (c.photos || []).length, 0), mods: S.cars.reduce((a, c) => a + (c.mods || []).length, 0), maint: S.cars.reduce((a, c) => a + (c.maint || []).filter(m => m.done).length, 0), runs: S.perf.filter(p => p.src !== 'manual').length, convoys: S.trips.filter(t => t.convoy).length, meets: S.places.meets.length };
+  }
+  function check(quiet) {
+    const S = D.S, X = msStats(); let got = [];
+    MS.forEach(m => { if (!S.miles[m.id] && m.test(X)) { S.miles[m.id] = Date.now(); got.push(m); } });
+    if (got.length) { D.save(); if (!quiet && !(D.rec && D.rec.state.on)) got.forEach(m => D.toast('Milestone · ' + D.esc(m.t), 'flag', { ms: 3200 })); }
+    return got;
+  }
+  D.ach = { MS, check, stats: msStats };
+})(window.D);
