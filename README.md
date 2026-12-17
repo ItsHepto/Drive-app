@@ -15,8 +15,31 @@ Notes:
 
 These need the free DRIVE network server (Supabase). See [server/SETUP.md](server/SETUP.md). Until it's connected, the app works as before: road reports you make stay on your phone, and demo mode shows labelled sample drivers and reports.
 
+## Adding a car
+
+**Garage → Add** offers three ways in:
+
+- **Scan or enter VIN.** Scan the barcode on the door-jamb label or windshield (or type or paste it). DRIVE checks the format and check digit, decodes it with NHTSA's free vPIC service and fills in the make, model, year and, where the VIN encodes it, the trim.
+- **Search.** Type naturally: `2013 s4`, `e92 m3`, `b8.5 s4`, `c7 vette`, `corolla 05`, `godzilla`. Years, generation codes, engine codes, nicknames and small typos are understood.
+- **Browse** by manufacturer or by year.
+
+Can't find it? **Enter it yourself.** It's labelled as yours, stays unverified, and the make, model and year (never the VIN) go to a private review queue. Nothing reaches the shared catalog automatically.
+
+## Where the vehicle data comes from
+
+- **Model families and years:** the US EPA / DOE fuel economy dataset (US market, 1984 on) once it is built in (`node tools/catalog/build-epa.js vehicles.csv`), plus Wikipedia generation data for older and non-EPA years. This version ships the Wikipedia part only, because fueleconomy.gov was down for maintenance when it was built; most models therefore list no engine configurations yet.
+- **Generations:** Wikipedia (`node tools/catalog/build-gen.js`, text under CC BY-SA). Photos come from Wikimedia Commons with a free licence only. Each is credited and labelled **Representative**, because it shows the generation, not your car. Your own photos always come first.
+- **Performance figures:** DRIVE's reference sheets, marked as maker claims, independent tests or estimates.
+- Every figure on a car's **Full specs** page names its source. Your own figures are labelled as yours and never overwrite sourced ones; disagreements are kept side by side for review.
+- Coverage outside the US market is limited. Optional commercial providers (CarAPI, Auto.dev) are wired in but switched off: they'd need a server-side proxy for their keys, and DRIVE doesn't use paid APIs.
+
 ## VIN Verified badge
 
-Any car can be added, including ones that aren't in the reference list: choose **Add by VIN**. NHTSA's free decoder reads the year, make and model from the VIN, and the car starts out with the blue **VIN Verified** seal. Cars added from the list get the seal once their VIN decodes to the same make, model and year. Other drivers see the seal after the VIN is locked to your account on the DRIVE network, which also stops anyone else from claiming the same VIN. **Owner Verified** is the higher tier: a person reviews photos of the car and its VIN plate with a one-time code.
+- **On your phone:** once the VIN decodes to the same make, model and year as your car, your garage shows **VIN Verified · checked on this iPhone**. Other drivers don't see it yet.
+- **On the DRIVE network:** tap **Verify on DRIVE's server**. The server decodes the VIN with NHTSA itself, compares it with your car and locks it to your account. Only then do other drivers see the blue seal. The app can't award it, and no other account can claim the same VIN.
+- **Family cars:** the holder can share the car with up to 6 people.
+- **Bought a car someone already registered:** request a transfer, which the current holder (or DRIVE, in a dispute) approves.
+- **Owner Verified (gold):** a reviewer also checks photos of the car and its VIN plate with a one-time code, plus a registration document if you add one. The photos are deleted once the review is decided.
+- Tapping any badge shows exactly what was checked and what wasn't. A VIN never proves ownership on its own.
 
 The VIN decoder covers vehicles sold in the US best. A VIN shows a car is real and matches what you listed; it isn't a title or registration check.

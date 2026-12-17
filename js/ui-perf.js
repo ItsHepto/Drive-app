@@ -4,17 +4,18 @@
   const esc = s => D.esc(s);
   const W = 'wrapx';
   let view = 'runs';
+  const NOWY = new Date().getFullYear() + 1;
   const P = () => D.perf;
 
   /* ---------- tab ---------- */
   function render() {
     const S = D.S, el = D.$('#scr-perf');
     let h = '<div class="ph"><div class="grow"><h1>Performance</h1><div class="sub">Closed-course timing and the numbers behind your car</div></div><div class="acts">' + (S.demo ? '<span class="demo-flag">DEMO</span>' : '') + '</div></div>';
-    h += '<div class="' + W + '"><div class="tabs" id="pfTabs">' + [['runs', 'My runs'], ['rank', 'Rankings'], ['cmp', 'Compare'], ['dev', 'Devices']].map(([k, n]) => '<button data-v="' + k + '" class="' + (view === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div><div id="pfBody" style="margin-top:20px"></div></div>';
+    h += '<div class="' + W + '"><div class="tabs" id="pfTabs">' + [['runs', 'My runs'], ['explore', 'Explore'], ['rank', 'Rankings'], ['cmp', 'Compare'], ['dev', 'Devices']].map(([k, n]) => '<button data-v="' + k + '" class="' + (view === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div><div id="pfBody" style="margin-top:20px"></div></div>';
     el.innerHTML = h;
     el.querySelectorAll('#pfTabs button').forEach(b => b.onclick = () => { view = b.dataset.v; render(); });
     const body = el.querySelector('#pfBody');
-    ({ runs: runsView, rank: rankView, cmp: cmpView, dev: devView })[view](body);
+    ({ runs: runsView, explore: el => D.cat.exploreView(el), rank: rankView, cmp: cmpView, dev: devView })[view](body);
   }
 
   /* ---------- my runs ---------- */
@@ -157,26 +158,47 @@
     { id: 'hpt', n: 'Power / weight', f: v => v.hp && v.lb ? v.hp / (v.lb / 2000) : null, fmt: x => Math.round(x) + ' hp/ton', note: 'Derived from rated power and curb weight' },
     { id: 'lb', n: 'Lightest', f: v => v.lb, low: true, fmt: x => D.fmt.n(x) + ' lb', note: 'Curb weight (some estimated)' },
     { id: 'top', n: 'Top speed', f: v => v.top, fmt: x => x + ' mph', note: 'Claim; many are electronically limited' },
-    { id: 'mpg', n: 'Efficiency', f: v => v.mpg, fmt: x => x + ' mpg', note: 'EPA combined' }
+    { id: 'mpg', n: 'Efficiency', f: v => v.mpg, fmt: x => x + ' mpg', note: 'EPA combined' },
+    { id: 'msrp', n: 'Original MSRP', f: v => v.msrp, fmt: x => D.fmt.money(x), note: 'Approximate US base price in its launch year (USD), not today\'s value' },
+    { id: 'hpk', n: 'Power per dollar', f: v => v.hp && v.msrp ? v.hp / (v.msrp / 1000) : null, fmt: x => x.toFixed(1) + ' hp/$1k', note: 'Calculated by DRIVE from rated power and original MSRP' }
   ];
   const PRESETS = [['Quickest AWD', { m: 'z60', drive: 'awd' }], ['Best power-to-weight', { m: 'hpt' }], ['Most efficient', { m: 'mpg' }], ['Lightest', { m: 'lb' }], ['Most torque', { m: 'tq' }]];
-  const RK = { m: 'z60', cls: 'All', drive: 'all', q: '' };
+  const RK = { m: 'z60', cls: 'All', drive: 'all', q: '', src: 'ref', em: 'comb', make: '', yr: '' };
   function rankView(el) {
+    const top = '<div class="seg" id="rkS" style="margin-bottom:12px"><button data-s="ref" class="' + (RK.src === 'ref' ? 'on' : '') + '">Performance</button><button data-s="epa" class="' + (RK.src === 'epa' ? 'on' : '') + '">Economy & range</button></div>';
+    if (RK.src === 'epa') {
+      el.innerHTML = top + '<div class="chips bleed" style="margin-bottom:10px">' + D.cat.EM.map(m => '<button class="chip' + (RK.em === m.id ? ' on' : '') + '" data-em="' + m.id + '">' + m.n + '</button>').join('') + '</div><div id="rkE"></div>';
+      el.querySelectorAll('#rkS [data-s]').forEach(b => b.onclick = () => { RK.src = b.dataset.s; rankView(el); });
+      el.querySelectorAll('[data-em]').forEach(b => b.onclick = () => { RK.em = b.dataset.em; rankView(el); });
+      D.cat.epaRankView(el.querySelector('#rkE'), RK.em);
+      return;
+    }
+    rankRef(el, top);
+  }
+  function rankRef(el, top) {
     const M = METRICS.find(x => x.id === RK.m);
     let L = D.VEH.filter(v => M.f(v) != null);
     if (RK.cls !== 'All') L = L.filter(v => v.cls === RK.cls);
+    if (RK.make) L = L.filter(v => v.make === RK.make);
+    if (RK.yr) L = L.filter(v => +RK.yr >= v.yrs[0] && +RK.yr <= v.yrs[1]);
     if (RK.drive === 'awd') L = L.filter(v => v.awd); else if (RK.drive === 'rwd') L = L.filter(v => /RWD/.test(v.drive)); else if (RK.drive === 'fwd') L = L.filter(v => /FWD/.test(v.drive));
     L.sort((a, b) => M.low ? M.f(a) - M.f(b) : M.f(b) - M.f(a));
     const mine = new Set(D.S.cars.map(c => c.vid));
-    let h = '<div class="chips bleed" style="margin-bottom:10px">' + PRESETS.map(([n, p]) => '<button class="chip" data-pre="' + n + '">' + n + '</button>').join('') + '</div>';
+    let h = top + '<div class="chips bleed" style="margin-bottom:10px">' + PRESETS.map(([n, p]) => '<button class="chip" data-pre="' + n + '">' + n + '</button>').join('') + '</div>';
     h += '<div class="row" style="gap:8px;margin-bottom:8px"><select class="inp" id="rkM" style="height:40px;flex:1">' + METRICS.map(m => '<option value="' + m.id + '"' + (m.id === RK.m ? ' selected' : '') + '>' + m.n + '</option>').join('') + '</select><select class="inp" id="rkC" style="height:40px;flex:1"><option>All</option>' + D.CLASSES.map(c => '<option' + (c === RK.cls ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></div>';
+    h += '<div class="row" style="gap:8px;margin-bottom:8px"><select class="inp" id="rkMk" style="height:40px;flex:1"><option value="">Any make</option>' + D.MAKES.map(m => '<option' + (RK.make === m ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select><select class="inp" id="rkY" style="height:40px;flex:1"><option value="">Any year</option>' + Array.from({ length: NOWY - 1985 }, (_, i) => NOWY - i).map(y => '<option' + (+RK.yr === y ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></div>';
     h += '<div class="seg" id="rkD" style="margin-bottom:14px">' + [['all', 'All'], ['awd', 'AWD'], ['rwd', 'RWD'], ['fwd', 'FWD']].map(([k, n]) => '<button data-d="' + k + '" class="' + (RK.drive === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>';
     const myCar = D.st.car(), mv = myCar && D.st.carSpec(myCar);
+    if (myCar && myCar.cfg && myCar.cfg.c) h += '<div id="rkMine"></div>';
     if (mv && M.f(mv) != null) { const all = D.VEH.filter(v => M.f(v) != null); const better = all.filter(v => M.low ? M.f(v) > M.f(mv) : M.f(v) < M.f(mv)).length; h += '<div class="note" style="margin-bottom:12px">' + D.ic('target') + '<span>Your ' + esc(D.st.carName(myCar, true)) + ' (' + M.fmt(M.f(mv)) + ') beats ' + Math.round(better / all.length * 100) + '% of the ' + all.length + ' cars in the database on ' + M.n.toLowerCase() + '.</span></div>'; }
     h += L.slice(0, 40).map((v, i) => '<button class="rk' + (mine.has(v.id) ? ' me' : '') + '" data-act="openVeh" data-id="' + v.id + '"><span class="p">' + (i + 1) + '</span>' + D.ui.carImg({ vid: v.id, cls: 'thumb', label: false }) + '<div class="grow"><div style="font-weight:650;font-size:14.5px">' + esc(v.make + ' ' + v.model) + '</div><div class="tiny dim">' + esc([v.trim !== 'Base' ? v.trim : null, v.yrs[0] === v.yrs[1] ? v.yrs[0] : v.yrs[0] + '–' + v.yrs[1]].filter(Boolean).join(' · ')) + '</div></div><span class="val">' + M.fmt(M.f(v)) + '</span></button>').join('');
-    h += '<p class="tiny dim3" style="margin:14px 0 0">' + esc(M.note) + '. Reference database of ' + D.VEH.length + ' models. Owner-measured leaderboards need DRIVE accounts and verified results, so they aren\'t live yet.</p>';
+    h += '<p class="tiny dim3" style="margin:14px 0 0">' + esc(M.note) + '. ' + L.length + ' eligible records from the DRIVE reference sheet, a curated set of ' + D.VEH.length + ' mostly performance-focused models (not the full catalog; most catalog records have no published performance figures). Owner-measured leaderboards need DRIVE accounts and verified results, so they aren\'t live yet.</p>';
     el.innerHTML = h;
     el.querySelector('#rkM').onchange = e => { RK.m = e.target.value; rankView(el); };
+    if (el.querySelector('#rkMine')) D.cat.myRank(myCar).then(G => { const box = el.querySelector('#rkMine'); if (!box || !G || !G.length) return; box.innerHTML = '<div class="note" style="margin-bottom:12px">' + D.ic('target') + '<span><b>Your ' + esc(D.st.carName(myCar)) + '</b> on EPA economy (' + D.fmt.econ(G[0].val, G[0].mpge) + '): ' + G.map(g => '#' + g.pos + ' of ' + g.count + ' ' + esc(g.n.toLowerCase())).join(' · ') + '.</span></div>'; }).catch(() => { });
+    el.querySelector('#rkMk').onchange = e => { RK.make = e.target.value; rankView(el); };
+    el.querySelector('#rkY').onchange = e => { RK.yr = e.target.value; rankView(el); };
+    el.querySelectorAll('#rkS [data-s]').forEach(b => b.onclick = () => { RK.src = b.dataset.s; rankView(el); });
     el.querySelector('#rkC').onchange = e => { RK.cls = e.target.value; rankView(el); };
     el.querySelectorAll('#rkD button').forEach(b => b.onclick = () => { RK.drive = b.dataset.d; rankView(el); });
     el.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = PRESETS.find(x => x[0] === b.dataset.pre)[1]; RK.m = p.m; RK.drive = p.drive || 'all'; RK.cls = 'All'; rankView(el); });

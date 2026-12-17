@@ -140,9 +140,10 @@
   function settingsPage() {
     D.ui.push({ title: 'Settings', render: api => {
       const st = D.S.settings;
-      const seg = (k, opts) => '<div class="seg" data-seg="' + k + '">' + opts.map(([v, n]) => '<button data-v="' + v + '" class="' + (st[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</div>';
+      const seg = (k, opts) => '<div class="seg" data-seg="' + k + '">' + opts.map(([v, n]) => '<button data-v="' + v + '" class="' + (st[k] === v || (st[k] == null && v === 'auto') ? 'on' : '') + '">' + n + '</button>').join('') + '</div>';
       const tg = (k, t, s) => '<div class="li"><div class="grow"><div class="t">' + t + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>' + D.ui.toggle(st[k], 'data-tg="' + k + '"') + '</div>';
       api.body.innerHTML = '<div class="' + W + '"><div class="kick" style="margin:8px 0">UNITS</div>' + seg('units', [['imperial', 'Miles · mph'], ['metric', 'Kilometres · km/h']]) +
+        '<div class="ugrid">' + [['powerU', 'Power', ['auto', 'hp', 'PS', 'kW']], ['torqueU', 'Torque', ['auto', 'lb-ft', 'Nm']], ['weightU', 'Weight', ['auto', 'lb', 'kg']], ['econU', 'Economy', ['auto', 'mpg', 'L/100 km', 'km/L']]].map(([k, n, o]) => '<div class="urow"><span>' + n + '</span>' + seg(k, o.map(x => [x, x === 'auto' ? 'Auto' : x])) + '</div>').join('') + '</div>' +
         '<div class="kick" style="margin:22px 0 8px">APPEARANCE</div>' + seg('theme', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'System']]) +
         '<div class="kick" style="margin:22px 0 8px">DRIVE MODE DISPLAY</div>' + seg('cockpit', D.cockpit.THEMES) +
         '<div class="kick" style="margin:22px 0 8px">RECORDING</div><div class="list">' + tg('autoPause', 'Auto-pause when stopped', 'Pauses after 2 minutes stationary and resumes when you move.') + tg('wakeLock', 'Keep screen awake', 'Recording stops if the iPhone locks, so DRIVE asks the screen to stay on.') + tg('autoCockpit', 'Open drive mode on start', '') + tg('geocode', 'Show road names', 'Looks up the road you are on through the Photon geocoder (OpenStreetMap). Sends your position to that service.') + '</div>' +
@@ -195,7 +196,7 @@
         it('Maps', 'OpenFreeMap vector tiles (OpenStreetMap data) where the network allows. Satellite imagery isn\'t included. In demo mode the map shows Calder, a fictional region.') +
         it('Search & routing', 'Photon (OpenStreetMap) for search and the public OSRM demo server for routes, in the hosted version only. Route lines only, no turn-by-turn voice guidance.') +
         it('Performance timing', 'Phone GPS at about 1 Hz, with interpolation and stated uncertainty. Not equivalent to dedicated 10–25 Hz meters. Closed courses only.') +
-        it('Vehicle data', 'Manufacturer specifications for listed models, with estimates marked. Live engine data needs a supported OBD-II adapter and the native app; until then it shows as unavailable.') +
+        it('Vehicle data', 'The vehicle catalog comes from the US EPA / DOE fuel economy dataset (US-market cars from 1984), NHTSA vPIC for VIN decoding and model lists, and Wikipedia for generations. Each figure shows where it came from. Coverage outside the US market is limited. Live engine data needs a supported OBD-II adapter and the native app; until then it shows as unavailable.') +
         it('Community', 'No accounts or server yet. Posts, convoys and meets are stored on this phone. Demo people exist only in demo mode.') +
         it('Photos', 'Your photos always take priority. Reference photos come from Wikimedia Commons under their stated licences, credited on the image; otherwise DRIVE shows an illustration.') +
         '</div><p class="tiny dim3" style="margin:14px 2px 0">Map data © OpenStreetMap contributors · Tiles: OpenFreeMap / OpenMapTiles · MapLibre GL JS (BSD-3-Clause).</p>' +
@@ -205,13 +206,13 @@
   function diagPage() {
     D.ui.push({ title: 'Diagnostics', render: api => {
       const cap = D.gps.capability(), q = D.gps.quality();
-      api.body.innerHTML = '<div class="' + W + '"><div class="list" style="margin-top:6px">' + row('Geolocation', esc(cap.ok === true ? 'available' : cap.ok === false ? 'blocked' : 'unknown')) + row('GPS status', esc(q.label)) + row('Map renderer', D.drive.V.M ? esc(D.drive.V.M.kind) : '—') + row('Storage', D.store.ok() ? 'localStorage' : 'memory only') + row('Top-level page', window.top === window ? 'yes' : 'no (embedded)') + row('Standalone (Home Screen)', (navigator.standalone || matchMedia('(display-mode: standalone)').matches) ? 'yes' : 'no') + '</div><div class="sec"><div class="sech"><h2>Recent errors</h2></div>' + (D.errors.length ? '<div class="list">' + D.errors.slice(-15).reverse().map(e => '<div class="li"><div class="grow"><div class="t" style="font-size:13px">' + esc(e.where) + '</div><div class="s" style="font-family:ui-monospace,monospace;font-size:11.5px">' + esc(e.msg) + '</div></div></div>').join('') + '</div>' : '<p class="dim small">None.</p>') + '</div><div style="height:30px"></div></div>';
+      api.body.innerHTML = '<div class="' + W + '"><div class="list" style="margin-top:6px">' + row('Geolocation', esc(cap.ok === true ? 'available' : cap.ok === false ? 'blocked' : 'unknown')) + row('GPS status', esc(q.label)) + row('Map renderer', D.drive.V.M ? esc(D.drive.V.M.kind) : '—') + row('Storage', D.store.ok() ? 'localStorage' : 'memory only') + row('Top-level page', window.top === window ? 'yes' : 'no (embedded)') + row('Standalone (Home Screen)', (navigator.standalone || matchMedia('(display-mode: standalone)').matches) ? 'yes' : 'no') + '</div><div class="sec"><div class="sech"><h2>Recent errors</h2></div>' + (D.errors.length ? '<div class="list">' + D.errors.slice(-15).reverse().map(e => '<div class="li"><div class="grow"><div class="t" style="font-size:13px">' + esc(e.where) + '</div><div class="s" style="font-family:ui-monospace,monospace;font-size:11.5px">' + esc(e.msg) + '</div></div></div>').join('') + '</div>' : '<p class="dim small">None.</p>') + '</div>' + (D.cat ? '<div class="list" style="margin-top:14px"><button class="li" data-act="vdsDiag"><div class="grow"><div class="t">Vehicle data diagnostics</div><div class="s">Catalog, generation data, providers, cache, submissions</div></div>' + D.ic('chev', 'chev') + '</button></div>' : '') + '<div style="height:30px"></div></div>';
     } });
   }
 
   D.on('openTrip', t => tripPage(t.dataset.id));
   D.on('allTrips', t => allTrips(t && t.dataset.car));
-  D.on('pSettings', settingsPage); D.on('pPrivacy', privacyPage); D.on('pDevices', devicesPage); D.on('pData', dataPage); D.on('pAbout', aboutPage); D.on('pDiag', diagPage);
+  D.on('pSettings', settingsPage); D.on('pPrivacy', privacyPage); D.on('pDevices', devicesPage); D.on('pData', dataPage); D.on('pAbout', aboutPage); D.on('pDiag', diagPage); D.on('vdsDiag', () => D.cat && D.cat.diagPage());
   D.trips = { open: tripPage, share, shareLine, all: allTrips };
   D.profile = { render, about: aboutPage };
 })(window.D);

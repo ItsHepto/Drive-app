@@ -1,0 +1,1091 @@
+[
+{
+"title": "Audi S4",
+"make": "Audi",
+"families": [
+"S4"
+],
+"aliases": []
+},
+{
+"title": "BMW M3",
+"make": "BMW",
+"families": [
+"M3"
+],
+"aliases": []
+},
+{
+"title": "Honda Civic",
+"make": "Honda",
+"families": [
+"Civic"
+],
+"aliases": [
+"civic si",
+"civic type r",
+"type r"
+]
+},
+{
+"title": "Toyota Corolla",
+"make": "Toyota",
+"families": [
+"Corolla"
+],
+"aliases": [
+"gr corolla"
+]
+},
+{
+"title": "Ford F-Series",
+"make": "Ford",
+"families": [
+"F150",
+"F-150",
+"F250",
+"F-250",
+"F350"
+],
+"aliases": [
+"f150",
+"f-150",
+"f 150"
+]
+},
+{
+"title": "Lexus IS",
+"make": "Lexus",
+"families": [
+"IS",
+"IS 250",
+"IS 350",
+"IS 300",
+"IS 500",
+"IS F"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Corvette",
+"make": "Chevrolet",
+"families": [
+"Corvette"
+],
+"aliases": [
+"vette"
+]
+},
+{
+"title": "Tesla Model 3",
+"make": "Tesla",
+"families": [
+"Model 3"
+],
+"aliases": []
+},
+{
+"title": "Porsche 911",
+"make": "Porsche",
+"families": [
+"911"
+],
+"aliases": []
+},
+{
+"title": "Lamborghini Revuelto",
+"make": "Lamborghini",
+"families": [
+"Revuelto"
+],
+"aliases": []
+},
+{
+"title": "Nissan GT-R",
+"make": "Nissan",
+"families": [
+"GT-R"
+],
+"aliases": [
+"gtr",
+"godzilla"
+]
+},
+{
+"title": "Ford Mustang",
+"make": "Ford",
+"families": [
+"Mustang"
+],
+"aliases": [
+"stang"
+]
+},
+{
+"title": "Honda Accord",
+"make": "Honda",
+"families": [
+"Accord"
+],
+"aliases": []
+},
+{
+"title": "Toyota Camry",
+"make": "Toyota",
+"families": [
+"Camry"
+],
+"aliases": []
+},
+{
+"title": "Toyota RAV4",
+"make": "Toyota",
+"families": [
+"RAV4"
+],
+"aliases": []
+},
+{
+"title": "Toyota Tacoma",
+"make": "Toyota",
+"families": [
+"Tacoma"
+],
+"aliases": [
+"taco"
+]
+},
+{
+"title": "Toyota Tundra",
+"make": "Toyota",
+"families": [
+"Tundra"
+],
+"aliases": []
+},
+{
+"title": "Toyota Prius",
+"make": "Toyota",
+"families": [
+"Prius"
+],
+"aliases": []
+},
+{
+"title": "Toyota 4Runner",
+"make": "Toyota",
+"families": [
+"4Runner"
+],
+"aliases": []
+},
+{
+"title": "Toyota Highlander",
+"make": "Toyota",
+"families": [
+"Highlander"
+],
+"aliases": []
+},
+{
+"title": "Toyota Supra",
+"make": "Toyota",
+"families": [
+"Supra",
+"GR Supra"
+],
+"aliases": []
+},
+{
+"title": "Toyota 86",
+"make": "Toyota",
+"families": [
+"86",
+"GR86",
+"FR-S"
+],
+"aliases": [
+"gt86"
+]
+},
+{
+"title": "Honda CR-V",
+"make": "Honda",
+"families": [
+"CR-V"
+],
+"aliases": [
+"crv"
+]
+},
+{
+"title": "Honda Fit",
+"make": "Honda",
+"families": [
+"Fit"
+],
+"aliases": [
+"jazz"
+]
+},
+{
+"title": "Honda Pilot",
+"make": "Honda",
+"families": [
+"Pilot"
+],
+"aliases": []
+},
+{
+"title": "Honda S2000",
+"make": "Honda",
+"families": [
+"S2000"
+],
+"aliases": [
+"s2k"
+]
+},
+{
+"title": "Acura NSX",
+"make": "Acura",
+"families": [
+"NSX"
+],
+"aliases": []
+},
+{
+"title": "Acura Integra",
+"make": "Acura",
+"families": [
+"Integra"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Camaro",
+"make": "Chevrolet",
+"families": [
+"Camaro"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Silverado",
+"make": "Chevrolet",
+"families": [
+"Silverado",
+"Silverado 1500"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Malibu",
+"make": "Chevrolet",
+"families": [
+"Malibu"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Equinox",
+"make": "Chevrolet",
+"families": [
+"Equinox"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Tahoe",
+"make": "Chevrolet",
+"families": [
+"Tahoe"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Impala",
+"make": "Chevrolet",
+"families": [
+"Impala"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Cruze",
+"make": "Chevrolet",
+"families": [
+"Cruze"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Bolt",
+"make": "Chevrolet",
+"families": [
+"Bolt",
+"Bolt EV",
+"Bolt EUV"
+],
+"aliases": []
+},
+{
+"title": "Ford Explorer",
+"make": "Ford",
+"families": [
+"Explorer"
+],
+"aliases": []
+},
+{
+"title": "Ford Escape",
+"make": "Ford",
+"families": [
+"Escape"
+],
+"aliases": []
+},
+{
+"title": "Ford Focus",
+"make": "Ford",
+"families": [
+"Focus"
+],
+"aliases": [
+"focus st",
+"focus rs"
+]
+},
+{
+"title": "Ford Fusion (Americas)",
+"make": "Ford",
+"families": [
+"Fusion"
+],
+"aliases": []
+},
+{
+"title": "Ford Ranger (Americas)",
+"make": "Ford",
+"families": [
+"Ranger"
+],
+"aliases": []
+},
+{
+"title": "Ford Bronco",
+"make": "Ford",
+"families": [
+"Bronco"
+],
+"aliases": []
+},
+{
+"title": "Ford GT",
+"make": "Ford",
+"families": [
+"GT"
+],
+"aliases": []
+},
+{
+"title": "Ford Mustang Mach-E",
+"make": "Ford",
+"families": [
+"Mustang Mach-E"
+],
+"aliases": [
+"mach e"
+]
+},
+{
+"title": "Ford Crown Victoria",
+"make": "Ford",
+"families": [
+"Crown Victoria"
+],
+"aliases": [
+"crown vic"
+]
+},
+{
+"title": "Audi A4",
+"make": "Audi",
+"families": [
+"A4"
+],
+"aliases": []
+},
+{
+"title": "Audi S3",
+"make": "Audi",
+"families": [
+"S3",
+"RS 3"
+],
+"aliases": [
+"rs3"
+]
+},
+{
+"title": "Audi A3",
+"make": "Audi",
+"families": [
+"A3"
+],
+"aliases": []
+},
+{
+"title": "Audi TT",
+"make": "Audi",
+"families": [
+"TT",
+"TTS",
+"TT RS"
+],
+"aliases": []
+},
+{
+"title": "Audi R8",
+"make": "Audi",
+"families": [
+"R8"
+],
+"aliases": []
+},
+{
+"title": "Audi A5",
+"make": "Audi",
+"families": [
+"A5",
+"S5",
+"RS 5"
+],
+"aliases": [
+"rs5",
+"s5"
+]
+},
+{
+"title": "Audi A6",
+"make": "Audi",
+"families": [
+"A6",
+"S6",
+"RS 6"
+],
+"aliases": [
+"rs6"
+]
+},
+{
+"title": "Audi Q5",
+"make": "Audi",
+"families": [
+"Q5",
+"SQ5"
+],
+"aliases": []
+},
+{
+"title": "Audi Q7",
+"make": "Audi",
+"families": [
+"Q7"
+],
+"aliases": []
+},
+{
+"title": "BMW 3 Series",
+"make": "BMW",
+"families": [
+"3 Series",
+"328i",
+"330i",
+"335i",
+"340i",
+"M340i"
+],
+"aliases": []
+},
+{
+"title": "BMW 5 Series",
+"make": "BMW",
+"families": [
+"5 Series",
+"528i",
+"530i",
+"535i",
+"540i"
+],
+"aliases": []
+},
+{
+"title": "BMW M5",
+"make": "BMW",
+"families": [
+"M5"
+],
+"aliases": []
+},
+{
+"title": "BMW M2",
+"make": "BMW",
+"families": [
+"M2"
+],
+"aliases": []
+},
+{
+"title": "BMW M4",
+"make": "BMW",
+"families": [
+"M4"
+],
+"aliases": []
+},
+{
+"title": "BMW X5",
+"make": "BMW",
+"families": [
+"X5"
+],
+"aliases": []
+},
+{
+"title": "BMW Z4",
+"make": "BMW",
+"families": [
+"Z4"
+],
+"aliases": []
+},
+{
+"title": "Mercedes-Benz C-Class",
+"make": "Mercedes-Benz",
+"families": [
+"C-Class",
+"C300",
+"C63 AMG"
+],
+"aliases": [
+"c63"
+]
+},
+{
+"title": "Mercedes-Benz E-Class",
+"make": "Mercedes-Benz",
+"families": [
+"E-Class",
+"E350"
+],
+"aliases": []
+},
+{
+"title": "Mercedes-Benz G-Class",
+"make": "Mercedes-Benz",
+"families": [
+"G-Class",
+"G550",
+"G63 AMG"
+],
+"aliases": [
+"g wagon",
+"g-wagon",
+"g63"
+]
+},
+{
+"title": "Mercedes-AMG GT",
+"make": "Mercedes-Benz",
+"families": [
+"AMG GT"
+],
+"aliases": []
+},
+{
+"title": "Volkswagen Golf",
+"make": "Volkswagen",
+"families": [
+"Golf",
+"Golf R",
+"GTI"
+],
+"aliases": []
+},
+{
+"title": "Volkswagen Golf GTI",
+"make": "Volkswagen",
+"families": [
+"GTI"
+],
+"aliases": []
+},
+{
+"title": "Volkswagen Jetta",
+"make": "Volkswagen",
+"families": [
+"Jetta",
+"GLI"
+],
+"aliases": []
+},
+{
+"title": "Volkswagen Tiguan",
+"make": "Volkswagen",
+"families": [
+"Tiguan"
+],
+"aliases": []
+},
+{
+"title": "Porsche Boxster and Cayman",
+"make": "Porsche",
+"families": [
+"Boxster",
+"Cayman",
+"718 Boxster",
+"718 Cayman"
+],
+"aliases": []
+},
+{
+"title": "Porsche Cayenne",
+"make": "Porsche",
+"families": [
+"Cayenne"
+],
+"aliases": []
+},
+{
+"title": "Porsche Macan",
+"make": "Porsche",
+"families": [
+"Macan"
+],
+"aliases": []
+},
+{
+"title": "Porsche Taycan",
+"make": "Porsche",
+"families": [
+"Taycan"
+],
+"aliases": []
+},
+{
+"title": "Porsche Panamera",
+"make": "Porsche",
+"families": [
+"Panamera"
+],
+"aliases": []
+},
+{
+"title": "Tesla Model S",
+"make": "Tesla",
+"families": [
+"Model S"
+],
+"aliases": []
+},
+{
+"title": "Tesla Model Y",
+"make": "Tesla",
+"families": [
+"Model Y"
+],
+"aliases": []
+},
+{
+"title": "Tesla Model X",
+"make": "Tesla",
+"families": [
+"Model X"
+],
+"aliases": []
+},
+{
+"title": "Tesla Cybertruck",
+"make": "Tesla",
+"families": [
+"Cybertruck"
+],
+"aliases": []
+},
+{
+"title": "Lamborghini Hurac\u00e1n",
+"make": "Lamborghini",
+"families": [
+"Huracan"
+],
+"aliases": [
+"huracan"
+]
+},
+{
+"title": "Lamborghini Aventador",
+"make": "Lamborghini",
+"families": [
+"Aventador"
+],
+"aliases": []
+},
+{
+"title": "Lamborghini Urus",
+"make": "Lamborghini",
+"families": [
+"Urus"
+],
+"aliases": []
+},
+{
+"title": "Nissan Z-car",
+"make": "Nissan",
+"families": [
+"370Z",
+"350Z",
+"Z"
+],
+"aliases": []
+},
+{
+"title": "Nissan Altima",
+"make": "Nissan",
+"families": [
+"Altima"
+],
+"aliases": []
+},
+{
+"title": "Nissan Sentra",
+"make": "Nissan",
+"families": [
+"Sentra"
+],
+"aliases": []
+},
+{
+"title": "Nissan Rogue",
+"make": "Nissan",
+"families": [
+"Rogue"
+],
+"aliases": []
+},
+{
+"title": "Nissan Leaf",
+"make": "Nissan",
+"families": [
+"Leaf"
+],
+"aliases": []
+},
+{
+"title": "Subaru WRX",
+"make": "Subaru",
+"families": [
+"WRX",
+"WRX STI"
+],
+"aliases": [
+"sti"
+]
+},
+{
+"title": "Subaru Impreza",
+"make": "Subaru",
+"families": [
+"Impreza"
+],
+"aliases": []
+},
+{
+"title": "Subaru Outback",
+"make": "Subaru",
+"families": [
+"Outback"
+],
+"aliases": []
+},
+{
+"title": "Subaru Forester",
+"make": "Subaru",
+"families": [
+"Forester"
+],
+"aliases": []
+},
+{
+"title": "Subaru BRZ",
+"make": "Subaru",
+"families": [
+"BRZ"
+],
+"aliases": []
+},
+{
+"title": "Mazda MX-5",
+"make": "Mazda",
+"families": [
+"MX-5",
+"MX-5 Miata",
+"Miata"
+],
+"aliases": [
+"miata"
+]
+},
+{
+"title": "Mazda3",
+"make": "Mazda",
+"families": [
+"3",
+"Mazda3"
+],
+"aliases": [
+"mazda 3"
+]
+},
+{
+"title": "Mazda CX-5",
+"make": "Mazda",
+"families": [
+"CX-5"
+],
+"aliases": []
+},
+{
+"title": "Mazda RX-7",
+"make": "Mazda",
+"families": [
+"RX-7"
+],
+"aliases": []
+},
+{
+"title": "Mazda RX-8",
+"make": "Mazda",
+"families": [
+"RX-8"
+],
+"aliases": []
+},
+{
+"title": "Dodge Challenger",
+"make": "Dodge",
+"families": [
+"Challenger"
+],
+"aliases": []
+},
+{
+"title": "Dodge Charger (2005)",
+"make": "Dodge",
+"families": [
+"Charger"
+],
+"aliases": []
+},
+{
+"title": "Dodge Viper",
+"make": "Dodge",
+"families": [
+"Viper"
+],
+"aliases": []
+},
+{
+"title": "Ram pickup",
+"make": "Ram",
+"families": [
+"1500",
+"Ram 1500"
+],
+"aliases": []
+},
+{
+"title": "Jeep Wrangler",
+"make": "Jeep",
+"families": [
+"Wrangler"
+],
+"aliases": []
+},
+{
+"title": "Jeep Grand Cherokee",
+"make": "Jeep",
+"families": [
+"Grand Cherokee"
+],
+"aliases": []
+},
+{
+"title": "Hyundai Elantra",
+"make": "Hyundai",
+"families": [
+"Elantra",
+"Elantra N"
+],
+"aliases": []
+},
+{
+"title": "Hyundai Sonata",
+"make": "Hyundai",
+"families": [
+"Sonata"
+],
+"aliases": []
+},
+{
+"title": "Hyundai Tucson",
+"make": "Hyundai",
+"families": [
+"Tucson"
+],
+"aliases": []
+},
+{
+"title": "Hyundai Ioniq 5",
+"make": "Hyundai",
+"families": [
+"Ioniq 5",
+"IONIQ 5"
+],
+"aliases": []
+},
+{
+"title": "Kia Stinger",
+"make": "Kia",
+"families": [
+"Stinger"
+],
+"aliases": []
+},
+{
+"title": "Mitsubishi Lancer Evolution",
+"make": "Mitsubishi",
+"families": [
+"Lancer Evolution"
+],
+"aliases": [
+"evo"
+]
+},
+{
+"title": "Cadillac CTS",
+"make": "Cadillac",
+"families": [
+"CTS",
+"CTS-V"
+],
+"aliases": []
+},
+{
+"title": "Cadillac Escalade",
+"make": "Cadillac",
+"families": [
+"Escalade"
+],
+"aliases": []
+},
+{
+"title": "GMC Sierra",
+"make": "GMC",
+"families": [
+"Sierra"
+],
+"aliases": []
+},
+{
+"title": "Rivian R1T",
+"make": "Rivian",
+"families": [
+"R1T"
+],
+"aliases": []
+},
+{
+"title": "Volvo XC90",
+"make": "Volvo",
+"families": [
+"XC90"
+],
+"aliases": []
+},
+{
+"title": "Ferrari 296",
+"make": "Ferrari",
+"families": [
+"296 GTB"
+],
+"aliases": []
+},
+{
+"title": "McLaren 720S",
+"make": "McLaren",
+"families": [
+"720S"
+],
+"aliases": []
+},
+{
+"title": "Bugatti Chiron",
+"make": "Bugatti",
+"families": [
+"Chiron"
+],
+"aliases": []
+},
+{
+"title": "Lexus LFA",
+"make": "Lexus",
+"families": [
+"LFA"
+],
+"aliases": []
+},
+{
+"title": "Lexus RX",
+"make": "Lexus",
+"families": [
+"RX"
+],
+"aliases": []
+},
+{
+"title": "Lexus GS",
+"make": "Lexus",
+"families": [
+"GS"
+],
+"aliases": []
+},
+{
+"title": "Chevrolet Chevelle",
+"make": "Chevrolet",
+"families": [
+"Chevelle"
+],
+"aliases": []
+},
+{
+"title": "Volkswagen Beetle",
+"make": "Volkswagen",
+"families": [
+"Beetle"
+],
+"aliases": [
+"bug"
+]
+},
+{
+"title": "Pontiac Firebird",
+"make": "Pontiac",
+"families": [
+"Firebird",
+"Trans Am"
+],
+"aliases": []
+}
+]

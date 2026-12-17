@@ -6,7 +6,7 @@
     return {
       v: VER, created: Date.now(), onboarded: false,
       profile: { name: '', handle: '', photo: null, bio: '', favBrand: null, home: '' },
-      settings: { units: 'imperial', theme: 'dark', mapStyle: 'auto', cockpit: 'graphite', autoPause: true, wakeLock: true, geocode: false, analytics: false, haptics: true, sound: true, rollout: false },
+      settings: { units: 'imperial', powerU: 'auto', torqueU: 'auto', weightU: 'auto', econU: 'auto', theme: 'dark', mapStyle: 'auto', cockpit: 'graphite', autoPause: true, wakeLock: true, geocode: false, analytics: false, haptics: true, sound: true, rollout: false },
       privacy: { privateProfile: true, hidePlate: true, homeZone: { on: true, r: 400, lat: null, lon: null }, shareRoutes: false, convoyShare: false },
       social: { showDrivers: true, showReports: true, sharePublic: false, shareFriends: true, anonReports: false, alerts: true, blocked: [] }, net: { joined: false }, reportsLocal: [],
       cars: [], active: null,
@@ -40,7 +40,22 @@
   const car = id => D.S.cars.find(c => c.id === (id || D.S.active)) || null;
   const carSpec = c => c && c.vid ? D.vById(c.vid) : null;
   // A car's display spec: factory database values overlaid by the owner's corrections
-  function factory(c) { const v = carSpec(c) || {}; return Object.assign({}, v, c && c.spec || {}); }
+  // Reference-sheet figures only apply when the car's model year is one the entry covers (a 2013 S4 never
+  // inherits a 2024 S4's numbers); catalog configuration first, reference sheet over it, owner's entries last.
+  const refFits = (c, v) => !!v && (!c.year || !v.yrs || (c.year >= v.yrs[0] && c.year <= v.yrs[1]));
+  const defined = o => { const r = {}; Object.keys(o || {}).forEach(k => { if (o[k] != null && o[k] !== '') r[k] = o[k]; }); return r; };
+  function factory(c) {
+    if (!c) return {};
+    const v = carSpec(c), base = c.cfg && D.vds ? D.vds.flatten(c.cfg) : {};
+    let ref = refFits(c, v) ? v : null;
+    if (v && !ref) ref = { make: v.make, model: v.model, body: v.body, color: v.color, id: v.id };
+    const out = Object.assign({}, base, defined(ref), defined(c.spec));
+    if (c.cfg && c.cfg.trim) out.trim = c.cfg.trim;
+    if (c.cfg && c.cfg.gen && !out.gen) out.gen = c.cfg.gen.label;
+    if (c.cfg && c.cfg.gen && ref && ref.gen && c.cfg.gen.label) out.gen = c.cfg.gen.label;
+    if (v && !refFits(c, v)) out._refOff = true;
+    return out;
+  }
   function carName(c, short) {
     if (!c) return '';
     const f = factory(c);

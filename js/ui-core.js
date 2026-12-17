@@ -39,18 +39,26 @@
     if (car && car.photos && car.photos.length) return { src: car.photos[car.hero || 0] || car.photos[0], own: true };
     const id = vid || (car && car.vid);
     const P = D.PHOTOS && id && D.PHOTOS[id];
-    if (P) return { src: P.f, credit: P.a + ' · ' + P.l + (P.s ? ' · edited' : ''), ref: true, studio: !!P.s };
+    // a reference photo only stands in for a car whose model year that photo's entry covers
+    const v = id && D.vById(id);
+    if (P && !(car && car.year && v && v.yrs && (car.year < v.yrs[0] || car.year > v.yrs[1]))) return { src: P.f, credit: P.a + ' · ' + P.l + (P.s ? ' · edited' : ''), ref: true, studio: !!P.s };
+    const g = car && car.cfg && car.cfg.gen;
+    if (g && g.photo && g.photo.t960) return { src: g.photo.t960, srcset: g.photo.t500 ? g.photo.t500 + ' 500w, ' + g.photo.t960 + ' 960w' : null, credit: 'Representative · ' + D.genName(g.label) + ' · ' + (g.photo.author ? g.photo.author + ' · ' : '') + (g.photo.license || ''), ref: true, rep: true };
     return null;
   }
+  function imgFail(img) { const box = img.closest('.ph-img'); if (!box) return; box.classList.add('art', 'failed'); box.classList.remove('rep', 'studio'); img.remove(); box.querySelectorAll('.cr, .credit, .ill').forEach(n => n.remove()); box.insertAdjacentHTML('beforeend', '<div class="ill">ILLUSTRATION · PHOTO UNAVAILABLE</div>'); if (!box.querySelector('svg')) box.insertAdjacentHTML('afterbegin', D.art.carSVG({ id: 'x', body: 'sedan', name: '' }, { paint: '#8a8d92', kit: 0 })); }
   function carImg(o) {
     // o: {car, vid, cls, credit:bool, eager}
     const car = o.car || null, vid = o.vid || (car && car.vid);
     const v = vid ? D.vById(vid) : null;
     const p = photoFor(car, vid);
-    if (p) return '<div class="ph-img ' + (p.studio ? 'studio ' : '') + (o.cls || '') + '"><img src="' + esc(p.src) + '" alt="' + esc(v ? v.make + ' ' + v.model : 'Vehicle photo') + '"' + (o.eager ? '' : ' loading="lazy"') + ' decoding="async">' + (o.credit && p.credit ? '<div class="credit">Photo: ' + esc(p.credit) + '</div>' : '') + '</div>';
-    const art = v || { id: 'x', name: car ? D.st.carName(car) : 'Vehicle', body: (car && car.spec && car.spec.body) || 'sedan', color: '#8a8d92' };
+    const alt = car ? D.st.carName(car) : v ? v.make + ' ' + v.model : 'Vehicle photo';
+    if (p) return '<div class="ph-img ' + (p.studio ? 'studio ' : '') + (p.rep ? 'rep ' : '') + (o.cls || '') + '"><img src="' + esc(p.src) + '"' + (p.srcset ? ' srcset="' + esc(p.srcset) + '" sizes="(max-width: 600px) 100vw, 600px"' : '') + ' alt="' + esc(alt) + '"' + (o.eager ? '' : ' loading="lazy"') + ' decoding="async" onerror="D.ui.imgFail(this)">' + (o.credit && p.credit ? '<div class="cr">' + esc(p.credit) + '</div>' : '') + (p.rep && o.label !== false ? '<div class="ill">REPRESENTATIVE</div>' : '') + '</div>';
+    const f = car ? D.st.factory(car) : null;
+    const art = (v && (!car || !car.year || !v.yrs || (car.year >= v.yrs[0] && car.year <= v.yrs[1]))) ? v : { id: 'x', name: car ? D.st.carName(car) : 'Vehicle', body: (f && f.body) || (car && car.spec && car.spec.body) || 'sedan', color: '#8a8d92' };
     const col = car && car.colorHex ? car.colorHex : art.color;
-    return '<div class="ph-img art ' + (o.cls || '') + '">' + D.art.carSVG(Object.assign({}, art), { paint: col, kit: 0 }) + (o.label !== false && o.credit ? '<div class="ill">ILLUSTRATION</div>' : '') + '</div>';
+    const hyd = car && car.cfg && car.cfg.famId && !(car.photos && car.photos.length) ? ' data-hydc="' + esc(car.id) + '"' + (o.credit ? ' data-cr="1"' : '') : '';
+    return '<div class="ph-img art ' + (o.cls || '') + '"' + hyd + '>' + D.art.carSVG(Object.assign({}, art), { paint: col, kit: 0 }) + (o.label !== false && o.credit ? '<div class="ill">ILLUSTRATION</div>' : '') + '</div>';
   }
   function credit(vid) { const P = D.PHOTOS && D.PHOTOS[vid]; return P ? 'Photo: ' + P.a + ', ' + P.l + ', via Wikimedia Commons' : ''; }
 
@@ -151,5 +159,5 @@
   }
   function toggle(on, attrs) { return '<button class="tog' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" ' + (attrs || '') + '></button>'; }
 
-  D.ui = { push, pop, popAll, refreshPages, photoFor, carImg, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
+  D.ui = { push, pop, popAll, refreshPages, photoFor, carImg, imgFail, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
 })(window.D);

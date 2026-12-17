@@ -1,0 +1,1 @@
+{ "name": "drive-catalog-tools", "private": true, "description": "Build scripts for the DRIVE vehicle catalog (not shipped to the app)", "dependencies": { "linkedom": "^0.18.0" } }

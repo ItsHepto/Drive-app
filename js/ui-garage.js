@@ -36,8 +36,10 @@
       h += '<button class="verrow" id="cVer">' + (vl ? D.verify.badge(vl) : '<span class="vbadge l0">' + D.ic('seal') + '<b>Not verified</b></span>') + '<span class="grow dim small">' + (vl === 3 ? 'Owner verified by review' : vl === 2 ? 'Locked to your account · shown to other drivers' : vl === 1 ? (D.net.on() ? 'Lock it to your account so others see it' : 'VIN matches this car') : c.vin ? (c.vinv && c.vinv.vin === c.vin && c.vinv.match === 'mismatch' ? 'VIN belongs to a different car · fix it' : 'Check your VIN to get the badge') : 'Add your VIN to get the VIN Verified badge') + '</span>' + D.ic('chev', 'chev') + '</button>';
       const P = c.photos || [];
       h += '<div class="sec"><div class="sech"><h2>Photos</h2>' + (P.length > 1 ? '<span class="dim small">Tap to set cover</span>' : '') + '</div><div class="gal">' + P.map((p, i) => '<img src="' + esc(p) + '" data-ph="' + i + '" alt="Photo ' + (i + 1) + '" style="' + ((c.hero || 0) === i ? 'outline:2px solid var(--ink);outline-offset:2px' : '') + '">').join('') + '<button class="addp" id="cPh" aria-label="Add photo">' + D.ic('camera') + '</button></div>' +
-        (!P.length ? '<p class="tiny dim3" style="margin:10px 0 0">' + (D.PHOTOS && D.PHOTOS[c.vid] ? 'Showing a licensed reference photo of this model, not your car. ' + esc(D.ui.credit(c.vid)) + '. Add your own and it replaces this everywhere.' : 'Add a photo of your car. Until then DRIVE shows an illustration.') + '</p>' : '') + '</div>';
+        (!P.length ? '<p class="tiny dim3" style="margin:10px 0 0">' + (D.PHOTOS && D.PHOTOS[c.vid] && !f._refOff ? 'Showing a licensed reference photo of this model, not your car. ' + esc(D.ui.credit(c.vid)) + '. Add your own and it replaces this everywhere.' : c.cfg && c.cfg.gen && c.cfg.gen.photo ? 'Showing a representative photo of the ' + esc(D.genName(c.cfg.gen.label)) + ' from Wikimedia Commons, not your car. Add your own and it replaces this everywhere.' : 'Add a photo of your car. Until then DRIVE shows a representative photo or an illustration.') + '</p>' : '') + '</div>';
       h += '<div class="sec"><div class="sech"><h2>Performance</h2><button class="lnk" id="cSpecs">Full specs</button></div>' + spec3(c, f, b, runs) + '</div>';
+      const cfx = c.cfg || {};
+      if (D.cat && (cfx.famId || cfx.gen)) h += '<div class="sec"><div class="sech"><h2>The model</h2>' + (cfx.famId ? '<button class="lnk" id="cExp">Explore</button>' : '') + '</div><div class="list">' + (cfx.gen ? row('Generation', esc(cfx.gen.label + (cfx.gen.years ? ' · ' + cfx.gen.years[0] + '–' + (cfx.gen.years[1] && cfx.gen.years[1] <= new Date().getFullYear() ? cfx.gen.years[1] : 'present') : ''))) : '') + (cfx.trim ? row('Trim', esc(cfx.trim) + ' <span class="src-l">' + (cfx.trimSrc === 'vin' ? 'From VIN' : cfx.trimSrc === 'ref' ? 'Reference sheet' : 'Selected by you') + '</span>') : '') + '</div><div id="cRank"></div></div>';
       h += '<div class="sec"><div class="sech"><h2>Build sheet</h2><button class="lnk" data-act="addMod" data-id="' + c.id + '">Add mod</button></div>' + timeline(c) + '<div class="g2" style="margin-top:4px"><button class="btn sm ghost" id="cBuild">' + D.ic('plus') + 'New stage</button><button class="btn sm ghost" id="cDyno">' + D.ic('upload') + 'Dyno result</button></div></div>';
       h += '<div class="sec"><div class="sech"><h2>Maintenance</h2><button class="lnk" id="cMt">Add</button></div>' + maintList(c) + '</div>';
       h += '<div class="sec"><div class="sech"><h2>Drives</h2>' + (trips.length > 3 ? '<button class="lnk" data-act="allTrips" data-car="' + c.id + '">All ' + trips.length + '</button>' : '') + '</div>' + (trips.length ? trips.slice(0, 3).map(D.drive.tripRow).join('') : '<p class="dim small" style="margin:0">No drives recorded with this car yet.</p>') + '</div>';
@@ -61,6 +63,8 @@
       $('#cPh').onclick = () => D.ui.pickImage(1600, url => { c.photos = (c.photos || []).concat(url); if (c.photos.length === 1) c.hero = 0; if (D.save(true) === false) { c.photos.pop(); D.toast('Not enough storage for another photo', 'warn'); } D.ach.check(); api.refresh(); });
       api.body.querySelectorAll('[data-ph]').forEach(im => im.onclick = () => photoSheet(c, +im.dataset.ph, api));
       $('#cSpecs').onclick = () => specPage(c);
+      if ($('#cExp')) $('#cExp').onclick = () => D.cat.familyPage(c.cfg.famId, c.year);
+      if ($('#cRank') && D.cat) D.cat.myRank(c).then(G => { const el = $('#cRank'); if (!G || !G.length || !el || !el.isConnected) return; el.innerHTML = '<div class="tiny dim3" style="margin:12px 2px 6px">Combined ' + (G[0].mpge ? 'MPGe' : 'fuel economy') + ' (EPA): ' + esc(D.fmt.spec(G[0].val, G[0].mpge ? 'MPGe' : 'mpg')) + '</div><div class="list">' + G.map(g => row(esc(g.n), '#' + g.pos + ' <span class="dim">of ' + D.fmt.n(g.count) + '</span>')).join('') + '</div><p class="tiny dim3" style="margin:6px 2px 0">Ranked against EPA-listed configurations. Ties share a place.</p>'; }).catch(() => { });
       $('#cBuild').onclick = () => buildSheet(c, api);
       $('#cDyno').onclick = () => dynoSheet(c, api);
       $('#cMt').onclick = () => maintSheet(c, null, api);
@@ -112,17 +116,42 @@
     return h + '</div>' + (done.length > 4 ? '<p class="tiny dim3" style="margin:8px 2px 0">+' + (done.length - 4) + ' older records</p>' : '');
   }
 
+  const CLS_L = { reported: 'Published', claim: 'Maker claim', tested: 'Independent test', estimate: 'Estimate', calc: 'Calculated', user: 'Your figure' };
+  function specConflicts(c, L) {
+    // Owner figures that disagree with a sourced figure by >5 % are kept side by side and logged for review — never merged.
+    const u = c.spec || {}, out = [];
+    ['hp', 'tq', 'lb'].forEach(k => { const sv = L.find(x => x.key === k && x.src !== 'user' && typeof x.value === 'number'); if (sv && typeof u[k] === 'number' && Math.abs(u[k] - sv.value) / sv.value > 0.05) out.push({ key: k, label: sv.label, src: sv.src, value: sv.value, user: u[k], unit: sv.unit }); });
+    if (out.length) { D.S.vdsConflicts = D.S.vdsConflicts || []; out.forEach(x => { const id = c.id + ':' + x.key; const prev = D.S.vdsConflicts.find(y => y.id === id); if (!prev || prev.user !== x.user) { D.S.vdsConflicts = D.S.vdsConflicts.filter(y => y.id !== id).concat([{ id, car: c.id, famId: c.cfg && c.cfg.famId, year: c.year, key: x.key, src: x.src, value: x.value, user: x.user, at: Date.now() }]); D.save(); } }); }
+    return out;
+  }
   function specPage(c) {
     D.ui.push({ title: 'Specifications', render: api => {
-      const f = D.st.factory(c), v = D.st.carSpec(c), est = f.est || [], own = c.spec && c.vid ? c.spec : {};
-      const F = [['Make', 'make'], ['Model', 'model'], ['Trim', 'trim'], ['Generation', 'gen'], ['Body', 'body'], ['Engine', 'engine'], ['Displacement', 'disp', x => x + ' L'], ['Aspiration', 'asp'], ['Cylinders', 'cyl'], ['Power', 'hp', x => x + ' hp (' + Math.round(x * .7457) + ' kW)'], ['Torque', 'tq', x => x + ' lb-ft (' + Math.round(x * 1.3558) + ' Nm)'], ['Transmission', 'trans'], ['Drivetrain', 'drive'], ['Curb weight', 'lb', x => D.fmt.n(x) + ' lb'], ['0–60 mph (claim)', 'z60', x => x + ' s' + (f.z62 ? ' (0–62 mph)' : '')], ['¼ mile (claim)', 'qm', x => x + ' s'], ['Top speed', 'top', x => x + ' mph' + (f.lim ? ' (limited)' : '')], ['EPA combined', 'mpg', x => x + ' mpg'], ['Fuel capacity', 'fuelCap', x => x + ' gal'], ['Fuel', 'fuel'], ['Base price (launch, US)', 'msrp', x => '≈ ' + D.fmt.money(x)], ['Model years', 'yrs', x => x[0] === x[1] ? x[0] : x[0] + '–' + x[1]]];
-      let h = '<div class="' + W + '"><div class="row" style="gap:14px;margin:6px 0 18px">' + D.ui.carImg({ car: c, cls: 'thumb' }) + '<div><div style="font-weight:650">' + esc(D.st.carName(c)) + '</div><div class="small dim">' + (v ? 'DRIVE reference database' : 'Entered by owner') + '</div></div></div><div class="list">';
-      F.forEach(([n, k, fm]) => { const x = f[k]; if (x == null || x === '') return; h += '<div class="li"><div class="grow dim">' + n + '</div><div class="v" style="color:var(--ink);white-space:normal;max-width:60%">' + esc(fm ? fm(x) : x) + (est.includes(k) && own[k] == null ? ' <span class="src">EST.</span>' : '') + (own[k] != null ? ' <span class="src">YOURS</span>' : '') + '</div></div>'; });
-      h += '</div>';
-      if (v && v.tested) h += '<div class="sec"><div class="sech"><h2>Independent tests</h2></div><div class="list">' + (v.tested.z60 ? row('0–60 mph', v.tested.z60 + ' s') : '') + (v.tested.qm ? row('¼ mile', v.tested.qm + ' s') : '') + '</div><p class="tiny dim3" style="margin:8px 2px 0">Source: ' + esc(v.tested.src) + '. Published figures for a stock example, not your car.</p></div>';
-      h += '<div class="note" style="margin-top:20px">' + D.ic('info') + '<span>Manufacturer specifications for the listed configuration unless marked. EST. = approximate. Exact figures vary by market, year and options.</span></div><button class="btn ghost block" id="spFix" style="margin:12px 0 30px">' + D.ic('edit') + 'Correct a spec for my car</button></div>';
-      api.body.innerHTML = h;
+      if (!D.vds) return;
+      const L = D.vds.specs(c), CF = specConflicts(c, L), groups = [];
+      L.forEach(x => { let g = groups.find(g => g.n === x.group); if (!g) groups.push(g = { n: x.group, rows: [] }); g.rows.push(x); });
+      const used = [...new Set(L.map(x => x.src))];
+      const cf = c.cfg || {}, gen = cf.gen;
+      let h = '<div class="' + W + '"><div class="row" style="gap:14px;margin:6px 0 14px">' + D.ui.carImg({ car: c, cls: 'thumb' }) + '<div><div style="font-weight:650">' + esc(D.st.carName(c)) + '</div><div class="small dim">' + (gen ? esc(D.genName(gen.label)) + '' : cf.src === 'user' ? 'Entered by owner' : 'Catalog vehicle') + '</div></div></div>';
+      if (!L.length) h += '<div class="empty sm"><p class="dim">No sourced specifications for this car yet. DRIVE doesn\'t fill gaps with guesses.</p></div>';
+      if (CF.length) h += '<div class="note warn" style="margin-bottom:12px">' + D.ic('info') + '<span>' + CF.map(x => esc(x.label) + ': your figure ' + esc(D.fmt.spec(x.user, x.unit)) + ' vs ' + esc(D.fmt.spec(x.value, x.unit)) + ' (' + esc(D.vds.SRC[x.src].name) + ')').join('<br>') + '. Both are kept; neither is changed.</span></div>';
+      groups.forEach(g => {
+        h += '<div class="sec"><div class="sech"><h2>' + esc(g.n) + '</h2></div><div class="list">';
+        g.rows.forEach(x => {
+          const S = D.vds.SRC[x.src] || { name: x.src };
+          const tag = '<span class="src-l src-' + esc(x.src) + '">' + esc(S.name.replace(/ \(.*\)$/, '').replace(' fuel economy data', '')) + (x.cls && x.cls !== 'reported' && x.cls !== 'user' ? ' · ' + esc(CLS_L[x.cls] || x.cls) : '') + '</span>';
+          const val = typeof x.value === 'number' ? D.fmt.spec(x.value, x.unit) : String(x.value);
+          h += '<div class="li" style="align-items:flex-start"><div class="grow"><div class="dim" style="font-size:14px">' + esc(x.label) + '</div>' + (x.note ? '<div class="tiny dim3" style="margin-top:2px">' + esc(x.note) + '</div>' : '') + '</div><div style="text-align:right;max-width:62%"><div style="color:var(--ink);white-space:normal">' + esc(val) + '</div><div style="margin-top:3px">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + tag + '</a>' : tag) + '</div></div></div>';
+        });
+        h += '</div></div>';
+      });
+      h += '<div class="sec"><div class="sech"><h2>Sources</h2></div><div class="list">' + used.map(k => { const S = D.vds.SRC[k] || { name: k }; return '<div class="li"><div class="grow">' + esc(S.name) + '</div>' + (S.url ? '<a class="small" href="' + esc(S.url) + '" target="_blank" rel="noopener">' + esc(S.url.replace(/^https:\/\/|\/$/g, '')) + '</a>' : '') + '</div>'; }).join('') + '</div>' +
+        '<p class="tiny dim3" style="margin:8px 2px 0">Maker claims are the manufacturer\'s published figures; independent tests are measured by a named publication. Generation facts describe the whole generation, not your exact car. Values vary by market, year and options.</p></div>';
+      h += '<div class="g2" style="margin:16px 0 30px"><button class="btn ghost" id="spFix">' + D.ic('edit') + 'Add my figure</button>' + (D.cat ? '<button class="btn ghost" id="spRep">' + D.ic('flag') + 'Report an error</button>' : '') + '</div>';
+      if (D.cat && cf.famId) h = h.replace('<div class="sec"><div class="sech"><h2>Sources', '<button class="btn ghost block" id="spExp" style="margin-top:16px">Explore the ' + esc(cf.famName || 'model') + ' in the encyclopedia</button><div class="sec"><div class="sech"><h2>Sources');
+      api.body.innerHTML = h + '</div>';
       api.body.querySelector('#spFix').onclick = () => fixSpec(c, api);
+      const rp = api.body.querySelector('#spRep'); if (rp) rp.onclick = () => D.cat.correction({ kind: 'spec', famId: cf.famId || null, year: c.year, label: D.st.carName(c), cfgKey: cf.c ? cf.c.k : null });
+      const ex = api.body.querySelector('#spExp'); if (ex) ex.onclick = () => D.cat.familyPage(cf.famId, c.year);
     } });
   }
   function fixSpec(c, api) {
@@ -227,7 +256,8 @@
   }
 
   /* ---------- registration ---------- */
-  function addCar() {
+  function addCar() { return D.add.open(); }
+  function addCarLegacy() {
     const st = { make: null, q: '', manual: false };
     const pg = D.ui.push({ title: 'Add a vehicle', render: api => {
       let h = '<div class="' + W + '">';
@@ -313,6 +343,7 @@
 
   D.on('openCar', t => carPage(t.dataset.id));
   D.on('addCar', () => addCar());
+  D.on('addVin', () => D.add.vinFlow());
   D.on('addMod', t => { const c = D.st.car(t && t.dataset.id); if (!c) { addCar(); return; } modSheet(c, null, D.ui.stack.length ? D.ui.stack[D.ui.stack.length - 1] : null); });
-  D.garage = { render, carPage, addCar, best, editCar };
+  D.garage = { render, carPage, addCar, best, editCar, specPage, _form: { detailsForm, bindDetails, readDetails } };
 })(window.D);

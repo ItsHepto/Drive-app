@@ -22,9 +22,42 @@
       D.drive.rebuild();
       go('drive');
       D.net.start(); D.social.reset();
+      if (D.add) D.add.startHydration();
+      migrateCars();
       if (!D.S.onboarded) D.onboard.welcome();
     } catch (e) { D.err('boot', e); D.$('#app').hidden = false; }
     const b = D.$('#boot'); if (b) { b.style.opacity = 0; setTimeout(() => b.remove(), 480); }
+  }
+  /* v4 catalog migration: adds a catalog link (cfg) to existing cars. Never removes or rewrites user data. */
+  function migrateCars() {
+    const S = D.S; if (!S || S.demo || !Array.isArray(S.cars)) return;
+    if ((S.mig || 0) < 4) {
+      S.cars.forEach(c => {
+        if (c.cfg) return;
+        const v = c.vid && D.vById(c.vid), sp = c.spec || {};
+        const make = v ? v.make : sp.make, model = v ? v.model : sp.model;
+        if (!make && !model) return;
+        c.cfg = { src: v ? 'ref' : 'user', legacy: true, at: Date.now(), make: make || '', makeId: D.vds ? D.vds.slug(make) : '', famName: model || '', year: c.year || (v && v.yrs ? v.yrs[0] : null) };
+      });
+      S.mig = 4; D.save(true);
+    }
+    if (!D.vds) return;
+    const todo = S.cars.filter(c => c.cfg && c.cfg.legacy && !c.cfg.famId && !c.cfg.famTried);
+    if (!todo.length) return;
+    D.vds.index().then(I => {
+      if (!I.fams.length) return;
+      let ch = false;
+      todo.forEach(c => {
+        const cf = c.cfg, mk = I.makeById[cf.makeId] || I.makes.find(m => D.vds.compact(m.name) === D.vds.compact(cf.make));
+        cf.famTried = true; ch = true;
+        if (!mk) return;
+        const want = D.vds.compact(cf.famName), y = cf.year;
+        const cand = mk.fams.filter(f => !y || f.years.includes(y));
+        const f = cand.find(f => D.vds.compact(f.name) === want) || cand.filter(f => want.startsWith(D.vds.compact(f.name)) || (f.models || []).some(m => D.vds.compact(m) === want)).sort((a, b) => b.name.length - a.name.length)[0];
+        if (f) { cf.famId = f.id; cf.makeId = mk.id; }
+      });
+      if (ch) D.save();
+    }).catch(() => {});
   }
   function buildTabbar() {
     const tb = D.$('#tabbar');

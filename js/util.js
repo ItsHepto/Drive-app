@@ -24,7 +24,17 @@ window.D = window.D || {};
     su: () => D.S && D.S.settings.units === 'metric' ? 'km/h' : 'mph',
     time(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0') : m + ':' + String(ss).padStart(2, '0'); },
     ago(t) { const s = (Date.now() - t) / 1000; if (s < 60) return 'now'; if (s < 3600) return Math.floor(s / 60) + 'm'; if (s < 86400) return Math.floor(s / 3600) + 'h'; if (s < 604800) return Math.floor(s / 86400) + 'd'; return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); },
-    date: t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    date: t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+    // unit preferences: 'auto' follows the distance setting (imperial → hp, lb-ft, lb, mpg · metric → PS, Nm, kg, L/100 km)
+    up(k) { const s = D.S && D.S.settings || {}, m = s.units === 'metric', v = s[k] || 'auto'; return v !== 'auto' ? v : { powerU: m ? 'PS' : 'hp', torqueU: m ? 'Nm' : 'lb-ft', weightU: m ? 'kg' : 'lb', econU: m ? 'L/100 km' : 'mpg' }[k]; },
+    power(hp) { if (hp == null) return '—'; const u = fmt.up('powerU'); return u === 'kW' ? fmt.n(hp * 0.7457) + ' kW' : u === 'PS' ? fmt.n(hp * 1.01387) + ' PS' : fmt.n(hp) + ' hp'; },
+    torque(lbft) { if (lbft == null) return '—'; return fmt.up('torqueU') === 'Nm' ? fmt.n(lbft * 1.35582) + ' Nm' : fmt.n(lbft) + ' lb-ft'; },
+    weight(lb) { if (lb == null) return '—'; return fmt.up('weightU') === 'kg' ? fmt.n(lb * 0.453592) + ' kg' : fmt.n(lb) + ' lb'; },
+    econ(mpg, e) { if (mpg == null) return '—'; const u = fmt.up('econU'); if (e) return u === 'mpg' ? fmt.n(mpg) + ' MPGe' : fmt.n(33.705 / mpg * 100 / 1.609344, 1) + ' kWh/100 km'; return u === 'L/100 km' ? fmt.n(235.215 / mpg, 1) + ' L/100 km' : u === 'km/L' ? fmt.n(mpg * 0.425144, 1) + ' km/L' : fmt.n(mpg) + ' mpg'; },
+    range(mi) { if (mi == null) return '—'; return D.S && D.S.settings.units === 'metric' ? fmt.n(mi * 1.609344) + ' km' : fmt.n(mi) + ' mi'; },
+    vspeed(mph) { if (mph == null) return '—'; return D.S && D.S.settings.units === 'metric' ? fmt.n(mph * 1.609344) + ' km/h' : fmt.n(mph) + ' mph'; },
+    // a specification value in the user's units
+    spec(v, u) { if (typeof v !== 'number') return String(v) + (u && typeof v === 'number' ? ' ' + u : ''); switch (u) { case 'hp': return fmt.power(v); case 'lb-ft': return fmt.torque(v); case 'lb': return fmt.weight(v); case 'mpg': return fmt.econ(v); case 'MPGe': return fmt.econ(v, true); case 'mi': return fmt.range(v); case 'mph': return fmt.vspeed(v); case 'L': return v.toFixed(1) + ' L'; case 'USD': return fmt.money(v) + ' USD'; case 's': return v + ' s'; case 'h': return v + ' h'; case 'lb/hp': return fmt.up('weightU') === 'kg' ? (v * 0.453592 / 0.7457).toFixed(1) + ' kg/kW' : v + ' lb/hp'; default: return fmt.n(v, v % 1 ? 1 : 0) + (u ? ' ' + u : ''); } }
   };
 
   /* ---------- persistence (localStorage with in-memory fallback) ---------- */
@@ -52,6 +62,8 @@ window.D = window.D || {};
   };
   let saveT = 0;
   // Demo state is never persisted: it lives in memory and is rebuilt each time demo mode starts.
+  // "B8" → "B8 generation"; "7th generation" stays as it is
+  D.genName = l => /generation/i.test(String(l || '')) ? String(l) : String(l || '') + ' generation';
   function save(now) { clearTimeout(saveT); const go = () => { if (!D.S || D.S.demo) return true; D.S.lastSeen = Date.now(); return store.save(D.S); }; if (now) return go(); saveT = setTimeout(go, 400); return true; }
 
   /* ---------- error capture ---------- */

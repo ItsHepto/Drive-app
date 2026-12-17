@@ -66,6 +66,8 @@
     await http('/storage/v1/object/' + bucket + '/' + path, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'true', 'cache-control': '3600' }, timeout: 60000 });
     return path;
   }
+  // Supabase Storage bulk delete (DELETE /object/<bucket> with { prefixes: [paths] })
+  async function removeFiles(bucket, paths) { if (!paths || !paths.length) return; await token(); return http('/storage/v1/object/' + bucket, { method: 'DELETE', json: { prefixes: paths } }); }
   const publicUrl = (bucket, path) => cfg().url + '/storage/v1/object/public/' + bucket + '/' + path;
   async function signedUrl(bucket, path) { await token(); const j = await http('/storage/v1/object/sign/' + bucket + '/' + path, { json: { expiresIn: 900 } }); return cfg().url + '/storage/v1' + (j.signedURL || j.signedUrl); }
 
@@ -122,6 +124,6 @@
   const on = () => N.status === 'on';
   const label = () => ({ off: 'Off', demo: 'Demo data', unconfigured: 'Not set up yet', sandbox: 'Unavailable in this preview', signedout: 'Not joined', connecting: 'Connecting…', on: 'Connected', error: 'Connection problem' })[N.status] || N.status;
 
-  Object.assign(N, { cfg, configured, sandboxed, start, join, leave, rpc, upload, signedUrl, publicUrl, getProfile, syncProfile, uploadAvatar, setServer, on, label, subscribe: f => { N.subs.add(f); return () => N.subs.delete(f); } });
+  Object.assign(N, { cfg, configured, sandboxed, start, join, leave, rpc, upload, removeFiles, signedUrl, publicUrl, getProfile, syncProfile, uploadAvatar, setServer, on, label, subscribe: f => { N.subs.add(f); return () => N.subs.delete(f); } });
   D.net = N;
 })(window.D);
