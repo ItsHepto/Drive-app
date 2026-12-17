@@ -27,7 +27,7 @@ Then pick your version (EPA configurations, a DRIVE spec sheet, or the generatio
 
 Can't find it? **Enter your car manually.** It's labelled as yours, stays unverified, and the make, model and year (never the VIN) go to a private review queue. Nothing reaches the shared catalog automatically.
 
-Photos are representative Wikimedia Commons images of the right generation, credited on each. When none is available, a body-style silhouette (sedan, hatchback, wagon, coupe, SUV, off-roader, pickup, van) stands in, chosen from the vehicle's body classification.
+Every model family has a real photo: the right generation's photo where one is known, otherwise the model's representative photo, labelled with its year. All are freely licensed Wikimedia Commons images, credited on each, cropped to a consistent 3:2 frame centred on the car and hosted with the app as WebP (`tools/catalog/build-photos.js`, then `python3 tools/catalog/fetch-photos.py`). Any photo without a local copy yet loads from Wikimedia. Only when there is no photo at all does a body-style silhouette (sedan, hatchback, wagon, coupe, SUV, off-roader, pickup, van) stands in, chosen from the vehicle's body classification.
 
 Manufacturer logos are the monochrome marks from [Simple Icons](https://simpleicons.org) (CC0), plus Public Domain files from Wikimedia Commons for Mercedes-Benz, Lexus, Dodge and Rivian. They're trademarks of their owners, shown only to identify the maker; see `img/logos/NOTICE.md`. Makes without a mark get a monogram.
 

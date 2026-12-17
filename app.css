@@ -761,3 +761,6 @@ html[data-app-theme=light] .addw .search.big .inp{background:#fff}
 .mkt b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 html[data-app-theme=light] .ph-img .sil[data-l]{background:color-mix(in srgb,var(--sc) 62%,#4e545c);filter:drop-shadow(0 6px 10px rgba(0,0,0,.16))}
 .mkhead{margin:12px 0 16px}.li.mk .mlogo>i{inset:16%}.mlogo>i{inset:21%}
+
+/* representative photos: keep the car, not the sky, when a 4:3 photo is cropped to a wider frame */
+.ph-img.rep img{object-position:50% 62%}

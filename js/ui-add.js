@@ -20,27 +20,36 @@
     // only large images may look the model up on Wikipedia live; list thumbnails use the bundled data (keeps typing cheap)
     return '<div class="ph-img art ' + (o.cls || '') + '" data-hydf="' + esc([o.famId, o.year || '', g ? g.slug : ''].join('|')) + '"' + (/\bwide\b/.test(o.cls || '') ? ' data-live="1"' : '') + '>' + (() => { const L = D.vds.famLook(o.famId, g); return D.ui.silHTML(o.body || L.body, L.name); })() + '</div>';
   }
+  // list thumbnails use Wikimedia's 250px size (the size articles use, so usually already cached)
+  const small = u => u && /\/500px-/.test(u) ? u.replace('/500px-', '/250px-') : u;
+  // p: a generation photo (gen.json) or a family photo (photos.json, basis 'family'); label says which it shows
   function photoHTML(p, cls, genLabel, credit, look) {
-    return '<div class="ph-img rep ' + (cls || '') + '"' + (look ? ' data-body="' + esc(look.body || '') + '" data-name="' + esc(look.name || '') + '"' : '') + '><img src="' + esc(p.t960 || p.src) + '"' + (p.t500 ? ' srcset="' + esc(p.t500) + ' 500w, ' + esc(p.t960) + ' 960w" sizes="(max-width: 600px) 100vw, 600px"' : '') + ' alt="' + esc(genLabel ? D.genName(genLabel) : 'Vehicle') + '" loading="lazy" decoding="async" onerror="D.ui.imgFail(this)">' + (credit ? '<div class="cr">' + esc('Representative' + (genLabel ? ' · ' + D.genName(genLabel) + '' : '') + ' · ' + (p.author ? p.author + ' · ' : '') + p.license) + '</div>' : '') + '</div>';
+    const thumbish = /\b(thumb|tile)\b/.test(cls || ''), fam = p.basis === 'family';
+    p = D.vds.localize(p);
+    const set = p.t500 && !p.local && !thumbish ? esc(p.t500) + ' 500w, ' + esc(p.t960) + ' 960w' + (p.t1280 ? ', ' + esc(p.t1280) + ' 1280w' : '') : '';
+    const what = fam ? D.vds.famLabel(p) : genLabel ? D.genName(genLabel) : '';
+    return '<div class="ph-img rep ' + (cls || '') + '"' + (look ? ' data-body="' + esc(look.body || '') + '" data-name="' + esc(look.name || '') + '"' : '') + '><img src="' + esc(thumbish ? (p.local ? p.t500 : small(p.t500)) || p.t960 : p.t960 || p.src) + '"' + (p.remote ? ' data-remote="' + esc(thumbish ? p.remote.t500 : p.remote.t960) + '"' : '') + (set ? ' srcset="' + set + '" sizes="' + (thumbish ? '180px' : '(max-width: 600px) 100vw, 600px') + '"' : '') + ' alt="' + esc(what || 'Vehicle') + '" loading="lazy" decoding="async" onerror="D.ui.imgFail(this)">' + (credit ? '<div class="cr">' + esc('Representative' + (what ? ' · ' + what : '') + ' · ' + (p.author ? p.author + ' · ' : '') + p.license) + '</div>' : '') + '</div>';
   }
   async function hydrateF(el) {
     const [famId, year, slug] = el.dataset.hydf.split('|'), live = !!el.dataset.live; el.removeAttribute('data-hydf');
     try {
       const G = await V().gens(famId, { noFetch: !live });
-      if (!G || !G.gens || !G.gens.length) {
-        // no generation data: a DRIVE reference photo of this model, if one fits the year
-        const I = await V().index(), f = I.famById[famId]; if (!f || !f.refs || !el.isConnected) return;
-        const r = f.refs.map(id => D.vById(id)).find(r => r && D.PHOTOS && D.PHOTOS[r.id] && (!year || (+year >= r.yrs[0] && +year <= r.yrs[1])));
-        if (r) { const cls = [...el.classList].filter(c => !['ph-img', 'art'].includes(c)).join(' '); el.outerHTML = D.ui.carImg({ vid: r.id, cls, label: false }); }
-        return;
-      }
+      const cls = [...el.classList].filter(c => !['ph-img', 'art'].includes(c)).join(' ');
+      const famFallback = async () => {
+        // a DRIVE reference photo of this model that fits the year, else the family's representative photo
+        const I = await V().index(), f = I.famById[famId]; if (!el.isConnected) return;
+        const r = f && f.refs && f.refs.map(id => D.vById(id)).find(r => r && D.PHOTOS && D.PHOTOS[r.id] && (!year || (+year >= r.yrs[0] && +year <= r.yrs[1])));
+        if (r) { el.outerHTML = D.ui.carImg({ vid: r.id, cls, label: false }); return; }
+        const p = await V().famPhoto(famId); if (p && el.isConnected) el.outerHTML = photoHTML(p, cls, null, live, D.vds.famLook(famId, null));
+      };
+      if (!G || !G.gens || !G.gens.length) return famFallback();
       let g = slug ? G.gens.find(x => x.slug === slug) : null;
       if (!g && year) { const h = D.wikigen.yearToGens(G.gens, +year); if (h.length === 1) g = h[0]; }
       if (!g && !year && !slug) g = G.gens.slice().reverse().find(x => x.photo || x.image);
-      if (!g) return;
+      if (!g) return famFallback();
       let p = g.photo; if (!p && g.image) p = await V().commonsPhoto(g.image).catch(() => null);
-      if (!p || !el.isConnected) return;
-      const cls = [...el.classList].filter(c => !['ph-img', 'art'].includes(c)).join(' ');
+      if (!p) return famFallback();
+      if (!el.isConnected) return;
       el.outerHTML = photoHTML(p, cls, g.label, live, D.vds.famLook(famId, g));
     } catch (e) { }
   }
@@ -51,7 +60,7 @@
       const p = await V().photo(c); if (!p || !el.isConnected || p.own) return;
       if (p.basis === 'generation' && c.cfg) { const G = await V().genFor(c.cfg.famId, c.year); const g = G.hit.length === 1 ? G.hit[0] : null; if (g && (!c.cfg.gen || c.cfg.gen.slug === g.slug)) { c.cfg.gen = Object.assign({}, c.cfg.gen || genSnap(g, G.all), { photo: g.photo || { t960: p.src, t500: (p.srcset || '').split(' ')[0], author: p.credit, license: '', page: p.page } }); if (D.S.cars.includes(c)) D.save(); } }
       const cls = [...el.classList].filter(c => !['ph-img', 'art', 'studio'].includes(c)).join(' ');
-      el.outerHTML = '<div class="ph-img rep ' + cls + '"><img src="' + esc(p.src) + '"' + (p.srcset ? ' srcset="' + esc(p.srcset) + '" sizes="(max-width: 600px) 100vw, 600px"' : '') + ' alt="' + esc(D.st.carName(c)) + '" loading="lazy" decoding="async" onerror="D.ui.imgFail(this)">' + (el.dataset.cr ? '<div class="cr">' + esc('Representative · ' + (p.genLabel ? D.genName(p.genLabel) + ' · ' : '') + p.credit) + '</div>' : '') + '<div class="ill">REPRESENTATIVE</div></div>';
+      el.outerHTML = '<div class="ph-img rep ' + cls + '"><img src="' + esc(p.src) + '"' + (p.remote ? ' data-remote="' + esc(p.remote) + '"' : '') + (p.srcset ? ' srcset="' + esc(p.srcset) + '" sizes="(max-width: 600px) 100vw, 600px"' : '') + ' alt="' + esc(D.st.carName(c)) + '" loading="lazy" decoding="async" onerror="D.ui.imgFail(this)">' + (el.dataset.cr ? '<div class="cr">' + esc('Representative · ' + (p.genLabel ? D.genName(p.genLabel) + ' · ' : p.famLabel ? p.famLabel + ' · ' : '') + p.credit) + '</div>' : '') + '<div class="ill">REPRESENTATIVE</div></div>';
     } catch (e) { }
   }
   const mo = new MutationObserver(() => { document.querySelectorAll('[data-hydf]').forEach(hydrateF); document.querySelectorAll('[data-hydc]').forEach(hydrateC); });

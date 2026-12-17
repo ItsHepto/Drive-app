@@ -28,14 +28,15 @@ async function get(url, host) {
     const i = out.indexOf('\r\n\r\n', out.lastIndexOf('HTTP/')); const head = out.slice(0, i), body = out.slice(i + 4);
     const st = +((head.match(/HTTP\/[\d.]+ (\d+)/g) || []).pop() || ' 0').split(' ')[1];
     if (st === 200) { fs.writeFileSync(f, body); return body; }
-    if (st === 404) { fs.writeFileSync(f, '__404__'); return null; }
+    if (st === 404 || st === 400) { fs.writeFileSync(f, '__404__'); return null; }
     const ra = +((head.match(/retry-after:\s*(\d+)/i) || [])[1] || 20);
     process.stderr.write(`  ${st} on ${url.slice(0, 90)} · waiting ${ra + 2}s\n`); await sleep((ra + 2) * 1000);
   }
   throw new Error('gave up on ' + url);
 }
 const enc = t => encodeURIComponent(t.replace(/ /g, '_')).replace(/%2F/g, '/');
-const article = async t => { const h = await get('https://en.wikipedia.org/api/rest_v1/page/html/' + enc(t), 'wiki'); return h ? new DOMParser().parseFromString(h, 'text/html') : null; };
+// the REST API needs '/' in a title encoded, or it answers 400
+const article = async t => { const h = await get('https://en.wikipedia.org/api/rest_v1/page/html/' + encodeURIComponent(t.replace(/ /g, '_')), 'wiki'); return h ? new DOMParser().parseFromString(h, 'text/html') : null; };
 function thumb(file, w) {
   const n = file.replace(/^File:/, '').replace(/ /g, '_'), h = crypto.createHash('md5').update(n).digest('hex');
   const ext = /\.(tiff?)$/i.test(n) ? '.jpg' : /\.svg$/i.test(n) ? '.png' : '';

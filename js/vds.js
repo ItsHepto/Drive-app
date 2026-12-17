@@ -147,7 +147,7 @@
   const titleFam = F => String(F.title || '').replace(/ \(.*\)$/, '').replace(new RegExp('^' + String(F.make).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' ', 'i'), '');
   async function genSeed() {
     if (GEN) return GEN;
-    if (!genP) genP = (async () => { try { const v = await cached('catalog:gen', async () => { const r = await rfetch('catalog', BASE + 'gen.json', { cache: 'no-cache' }, 20); return r.json(); }, { ttl: 7 }); GEN = v || { fams: {} }; } catch (e) { GEN = { fams: {} }; } GEN.byFam = {}; Object.values(GEN.fams).forEach(F => (F.families || []).concat([titleFam(F)]).forEach(n => { GEN.byFam[slug(F.make) + '/' + slug(n)] = F; })); return GEN; })();
+    if (!genP) genP = (async () => { try { const v = await cached('catalog:gen', async () => { const r = await rfetch('catalog', BASE + 'gen.json', { cache: 'no-cache' }, 20); return r.json(); }, { ttl: 7 }); GEN = v || { fams: {} }; } catch (e) { GEN = { fams: {} }; } await locP; Object.values(GEN.fams).forEach(F => (F.gens || []).forEach(g => { if (g.photo) g.photo = localize(g.photo); })); GEN.byFam = {}; Object.values(GEN.fams).forEach(F => (F.families || []).concat([titleFam(F)]).forEach(n => { GEN.byFam[slug(F.make) + '/' + slug(n)] = F; })); return GEN; })();
     return genP;
   }
   async function wikiArticle(title) {
@@ -191,18 +191,40 @@
   /* ---------- photos ---------- */
   // Order: owner's photo → reference-sheet studio photo (only when its years cover this car)
   // → the generation's own Commons photo (labelled representative) → nothing (illustration).
+  // one licensed representative photo per family (tools/catalog/build-photos.js): the fallback when no
+  // generation-specific photo is known, so every catalog car has a real image
+  let PH = null;
+  const famPhotos = () => PH || (PH = Promise.all([rfetch('catalog', BASE + 'photos.json', { cache: 'no-cache' }, 20).then(r => r.json()), locP]).then(([P]) => { Object.keys(P.fams || {}).forEach(k => { P.fams[k] = localize(P.fams[k]); }); return P; }).catch(() => { PH = null; return { fams: {} }; }));
+  async function famPhoto(famId, make, model) {
+    const P = await famPhotos(), F = P.fams || {};
+    let p = famId && F[famId];
+    if (!p && make && model) { const k = slug(make === 'Mercedes-AMG' ? 'Mercedes-Benz' : make) + '/'; p = F[k + slug(model)] || F[k + slug(String(model).split(/\s+/)[0])] || null; }
+    return p ? Object.assign({ basis: 'family' }, p) : null;
+  }
+  const famLabel = p => (p.year ? p.year + ' ' : '') + p.title;
+  function photoOut(p, extra) { p = localize(p); return Object.assign({ src: p.t960, srcset: p.local ? null : p.t500 + ' 500w, ' + p.t960 + ' 960w' + (p.t1280 ? ', ' + p.t1280 + ' 1280w' : ''), remote: p.remote && p.remote.t960, credit: (p.author ? p.author + ' · ' : '') + p.license, page: p.page, ref: true, rep: true }, extra); }
+  // self-hosted, cropped copies of the licensed photos (tools/catalog/fetch-photos.py); remote kept as fallback
+  let LOC = null;
+  const locP = fetch('data/catalog/photo-local.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(m => { LOC = m || {}; return LOC; });
+  function localize(p) {
+    if (!p || !p.file || p.local || !LOC || !LOC[p.file]) return p;
+    const id = LOC[p.file];
+    return Object.assign({}, p, { local: true, remote: { t500: p.t500, t960: p.t960 }, t500: 'img/photos/t/' + id + '.webp', t960: 'img/photos/' + id + '.webp', t1280: null });
+  }
   async function photo(car) {
     if (car.photos && car.photos.length) return { src: car.photos[car.hero || 0] || car.photos[0], own: true };
     const v = car.vid && D.vById(car.vid);
     if (v && D.PHOTOS && D.PHOTOS[v.id] && (!car.year || (car.year >= v.yrs[0] && car.year <= v.yrs[1]))) return Object.assign({ basis: 'model' }, D.ui.photoFor(null, v.id));
-    const cf = car.cfg; if (!cf || !cf.famId) return null;
+    const cf = car.cfg;
+    const fam = async () => { const u = car.spec || {}, p = await famPhoto(cf && cf.famId, (cf && cf.make) || u.make, (cf && (cf.famName || cf.model)) || u.model); return p ? photoOut(p, { basis: 'family', famLabel: famLabel(p) }) : null; };
+    if (!cf || !cf.famId) return fam();
     let g = cf.gen;
     if (!g || !g.photo) { const r = await genFor(cf.famId, car.year || cf.year); if (r.hit.length === 1) g = r.hit[0]; else if (g) g = (r.all && r.all.gens || []).find(x => x.slug === g.slug) || g; }
-    if (!g) return null;
+    if (!g) return fam();
     let p = g.photo;
     if (!p && g.image) { try { p = await commonsPhoto(g.image); } catch (e) { p = null; } }
-    if (!p) return null;
-    return { src: p.t960, srcset: p.t500 + ' 500w, ' + p.t960 + ' 960w', credit: (p.author ? p.author + ' · ' : '') + p.license, page: p.page, ref: true, rep: true, basis: 'generation', genLabel: g.label };
+    if (!p) return fam();
+    return photoOut(p, { basis: 'generation', genLabel: g.label });
   }
 
   /* ---------- NHTSA vPIC ---------- */
@@ -454,5 +476,5 @@
     };
   }
 
-  D.vds = { index, refsFor, famLook, shard, configs, familyYears, gens, genFor, wikiArticle, commonsPhoto, photo, vpic, vpicMakes, vpicModels, vpicModelsAll, adapter, ADAPTERS, referenceFor, flatten, specs, search, parseQ, cfgLabel, engineText, transOf, driveOf, fuelOf, bodyOf, aspOf, submit, queue, diagnostics, clearCache: async () => { mem.clear(); await idbClear(); }, SRC, slug, norm, compact, stats: st };
+  D.vds = { index, refsFor, famLook, famPhoto, famLabel, localize, shard, configs, familyYears, gens, genFor, wikiArticle, commonsPhoto, photo, vpic, vpicMakes, vpicModels, vpicModelsAll, adapter, ADAPTERS, referenceFor, flatten, specs, search, parseQ, cfgLabel, engineText, transOf, driveOf, fuelOf, bodyOf, aspOf, submit, queue, diagnostics, clearCache: async () => { mem.clear(); await idbClear(); }, SRC, slug, norm, compact, stats: st };
 })(window.D);

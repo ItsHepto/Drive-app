@@ -43,7 +43,8 @@
     const v = id && D.vById(id);
     if (P && !(car && car.year && v && v.yrs && (car.year < v.yrs[0] || car.year > v.yrs[1]))) return { src: P.f, credit: P.a + ' · ' + P.l + (P.s ? ' · edited' : ''), ref: true, studio: !!P.s };
     const g = car && car.cfg && car.cfg.gen;
-    if (g && g.photo && g.photo.t960) return { src: g.photo.t960, srcset: g.photo.t500 ? g.photo.t500 + ' 500w, ' + g.photo.t960 + ' 960w' : null, credit: 'Representative · ' + D.genName(g.label) + ' · ' + (g.photo.author ? g.photo.author + ' · ' : '') + (g.photo.license || ''), ref: true, rep: true };
+    const gp = g && g.photo && D.vds ? D.vds.localize(g.photo) : g && g.photo;
+    if (gp && gp.t960) return { src: gp.t960, remote: gp.remote && gp.remote.t960, srcset: gp.t500 && !gp.local ? gp.t500 + ' 500w, ' + gp.t960 + ' 960w' : null, credit: 'Representative · ' + D.genName(g.label) + ' · ' + (g.photo.author ? g.photo.author + ' · ' : '') + (g.photo.license || ''), ref: true, rep: true };
     return null;
   }
   /* Placeholder silhouettes (img/sil/*.png), tinted with the car's paint through a CSS mask */
@@ -77,7 +78,17 @@
     const ini = String(name || makeId).split(/[\s-]+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
     return '<span class="mlogo mono" aria-hidden="true">' + esc(ini) + '</span>';
   }
-  function imgFail(img) { const box = img.closest('.ph-img'); if (!box) return; box.classList.add('art', 'failed'); box.classList.remove('rep', 'studio'); img.remove(); box.querySelectorAll('.cr, .credit, .ill').forEach(n => n.remove()); box.insertAdjacentHTML('beforeend', '<div class="ill">PHOTO UNAVAILABLE</div>'); if (!box.querySelector('.sil')) box.insertAdjacentHTML('afterbegin', silHTML(box.dataset.body || 'sedan', box.dataset.name || '', box.dataset.paint)); }
+  function imgFail(img) {
+    // Wikimedia answers bursts with a short 429: retry a photo twice, spaced out, before showing the silhouette
+    // a self-hosted copy that's missing (e.g. not deployed yet): switch to the Wikimedia original
+    if (img.dataset.remote && /^img\/photos\//.test(img.getAttribute('src') || '')) { const r = img.dataset.remote; delete img.dataset.remote; img.removeAttribute('srcset'); img.setAttribute('src', r); return; }
+    const n = +(img.dataset.retry || 0), src = img.getAttribute('src') || '';
+    if (n < 2 && /upload\.wikimedia\.org/.test(src)) {
+      img.dataset.retry = n + 1; const ss = img.getAttribute('srcset');
+      setTimeout(() => { if (!img.isConnected) return; img.removeAttribute('srcset'); img.setAttribute('src', ''); if (ss) img.setAttribute('srcset', ss); img.setAttribute('src', src); }, 1500 + Math.random() * 3000 * (n + 1));
+      return;
+    }
+    const box = img.closest('.ph-img'); if (!box) return; box.classList.add('art', 'failed'); box.classList.remove('rep', 'studio'); img.remove(); box.querySelectorAll('.cr, .credit, .ill').forEach(n => n.remove()); box.insertAdjacentHTML('beforeend', '<div class="ill">PHOTO UNAVAILABLE</div>'); if (!box.querySelector('.sil')) box.insertAdjacentHTML('afterbegin', silHTML(box.dataset.body || 'sedan', box.dataset.name || '', box.dataset.paint)); }
   function carImg(o) {
     // o: {car, vid, cls, credit:bool, eager}
     const car = o.car || null, vid = o.vid || (car && car.vid);
@@ -87,8 +98,8 @@
     const f = car ? D.st.factory(car) : null;
     const art = (v && (!car || !car.year || !v.yrs || (car.year >= v.yrs[0] && car.year <= v.yrs[1]))) ? v : { id: 'x', name: car ? D.st.carName(car) : 'Vehicle', body: (f && f.body) || (car && car.spec && car.spec.body) || (car && car.cfg && ((car.cfg.vin && car.cfg.vin.body) || (car.cfg.c && car.cfg.c.vc))) || (car && car.cfg && car.cfg.famId && D.vds ? D.vds.famLook(car.cfg.famId, car.cfg.gen).body : '') || 'sedan', color: '#8a8d92' };
     const col = car && car.colorHex ? car.colorHex : art.color;
-    if (p) return '<div class="ph-img ' + (p.studio ? 'studio ' : '') + (p.rep ? 'rep ' : '') + (o.cls || '') + '" data-body="' + esc(art.body || '') + '" data-name="' + esc(art.model ? art.make + ' ' + art.model : art.name || '') + '" data-paint="' + esc(col || '') + '"><img src="' + esc(p.src) + '"' + (p.srcset ? ' srcset="' + esc(p.srcset) + '" sizes="(max-width: 600px) 100vw, 600px"' : '') + ' alt="' + esc(alt) + '"' + (o.eager ? '' : ' loading="lazy"') + ' decoding="async" onerror="D.ui.imgFail(this)">' + (o.credit && p.credit ? '<div class="cr">' + esc(p.credit) + '</div>' : '') + (p.rep && o.label !== false ? '<div class="ill">REPRESENTATIVE</div>' : '') + '</div>';
-    const hyd = car && car.cfg && car.cfg.famId && !(car.photos && car.photos.length) ? ' data-hydc="' + esc(car.id) + '"' + (o.credit ? ' data-cr="1"' : '') : '';
+    if (p) return '<div class="ph-img ' + (p.studio ? 'studio ' : '') + (p.rep ? 'rep ' : '') + (o.cls || '') + '" data-body="' + esc(art.body || '') + '" data-name="' + esc(art.model ? art.make + ' ' + art.model : art.name || '') + '" data-paint="' + esc(col || '') + '"><img src="' + esc(p.src) + '"' + (p.remote ? ' data-remote="' + esc(p.remote) + '"' : '') + (p.srcset ? ' srcset="' + esc(p.srcset) + '" sizes="(max-width: 600px) 100vw, 600px"' : '') + ' alt="' + esc(alt) + '"' + (o.eager ? '' : ' loading="lazy"') + ' decoding="async" onerror="D.ui.imgFail(this)">' + (o.credit && p.credit ? '<div class="cr">' + esc(p.credit) + '</div>' : '') + (p.rep && o.label !== false ? '<div class="ill">REPRESENTATIVE</div>' : '') + '</div>';
+    const hyd = car && (car.cfg || car.spec) && !(car.photos && car.photos.length) ? ' data-hydc="' + esc(car.id) + '"' + (o.credit ? ' data-cr="1"' : '') : '';
     return '<div class="ph-img art ' + (o.cls || '') + '"' + hyd + '>' + silHTML(art.body, art.model ? art.make + ' ' + art.model : art.name, col) + (o.label !== false && o.credit ? '<div class="ill">PLACEHOLDER · ADD YOUR PHOTO</div>' : '') + '</div>';
   }
   function credit(vid) { const P = D.PHOTOS && D.PHOTOS[vid]; return P ? 'Photo: ' + P.a + ', ' + P.l + ', via Wikimedia Commons' : ''; }
