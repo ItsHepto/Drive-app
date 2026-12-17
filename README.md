@@ -14,3 +14,9 @@ Notes:
 ## Live map, road reports, friends and VIN registration
 
 These need the free DRIVE network server (Supabase). See [server/SETUP.md](server/SETUP.md). Until it's connected, the app works as before: road reports you make stay on your phone, and demo mode shows labelled sample drivers and reports.
+
+## VIN Verified badge
+
+Any car can be added, including ones that aren't in the reference list: choose **Add by VIN**. NHTSA's free decoder reads the year, make and model from the VIN, and the car starts out with the blue **VIN Verified** seal. Cars added from the list get the seal once their VIN decodes to the same make, model and year. Other drivers see the seal after the VIN is locked to your account on the DRIVE network, which also stops anyone else from claiming the same VIN. **Owner Verified** is the higher tier: a person reviews photos of the car and its VIN plate with a one-time code.
+
+The VIN decoder covers vehicles sold in the US best. A VIN shows a car is real and matches what you listed; it isn't a title or registration check.

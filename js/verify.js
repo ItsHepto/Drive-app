@@ -13,9 +13,14 @@
   async function decode(vin) {
     vin = (vin || '').toUpperCase().trim();
     if (!validFormat(vin)) throw new Error('That isn\'t a valid 17-character VIN');
-    let r;
-    try { r = await fetch(VPIC + encodeURIComponent(vin) + '?format=json'); }
-    catch (e) { throw new Error(D.net.sandboxed() ? 'The VIN service can\'t be reached inside this preview. Open DRIVE from its website to check a VIN.' : 'Couldn\'t reach NHTSA\'s VIN service. Check your connection and try again.'); }
+    let r = null, err = null;
+    for (let i = 0; i < 3; i++) {
+      if (i) await new Promise(ok => setTimeout(ok, 1500 * i));
+      try { r = await fetch(VPIC + encodeURIComponent(vin) + '?format=json'); err = null; if (r.ok || r.status < 500) break; }
+      catch (e) { err = e; r = null; }
+    }
+    if (!r) throw new Error(D.net.sandboxed() ? 'The VIN service can\'t be reached inside this preview. Open DRIVE from its website to check a VIN.' : navigator.onLine === false ? 'You\'re offline. Connect to the internet to check a VIN.' : 'NHTSA\'s VIN service isn\'t responding right now. It\'s a US government service and goes down now and then. Try again in a few minutes.');
+    if (r.status >= 500) throw new Error('NHTSA\'s VIN service is down right now (error ' + r.status + '). It\'s a US government service and goes down now and then. Try again in a few minutes.');
     if (!r.ok) throw new Error('NHTSA\'s VIN service returned an error (' + r.status + ')');
     const x = ((await r.json()).Results || [])[0] || {};
     const eng = [x.DisplacementL ? (+x.DisplacementL).toFixed(1) + ' L' : null, x.EngineConfiguration && x.EngineCylinders ? (x.EngineConfiguration[0] === 'V' ? 'V' : x.EngineConfiguration.startsWith('In-Line') ? 'I' : x.EngineConfiguration[0]) + x.EngineCylinders : (x.EngineCylinders ? x.EngineCylinders + ' cyl' : null), x.Turbo === 'Yes' ? 'turbo' : null, x.ElectrificationLevel || null].filter(Boolean).join(' ');
@@ -46,6 +51,16 @@
     out.result = !d.ok ? 'unknown' : vals.length && vals.every(Boolean) ? 'match' : vals.some(v => v === false) ? 'mismatch' : 'unknown';
     return out;
   }
+  /* Which reference-database models fit a decoded VIN? Falls back to the VIN's own details for any other car. */
+  function carFromVin(d) {
+    const cands = (D.VEH || []).filter(v => d.year && v.yrs && d.year >= v.yrs[0] && d.year <= v.yrs[1]).filter(v => { const m = compare({ vid: v.id, year: d.year }, d); return m.result === 'match'; });
+    const body = /pickup/i.test(d.body || '') ? 'truck' : /sport utility|suv|crossover/i.test(d.body || '') ? 'suv' : /coupe/i.test(d.body || '') ? 'coupe' : /convertible|cabriolet|roadster/i.test(d.body || '') ? 'roadster' : /wagon/i.test(d.body || '') ? 'wagon' : /hatch/i.test(d.body || '') ? 'hatch' : 'sedan';
+    const tc = s => s ? s.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\bBmw\b/, 'BMW').replace(/\bGmc\b/, 'GMC') : s;
+    const drive = /4x4|4wd|awd|all-wheel/i.test(d.drive || '') ? 'AWD' : /rwd|rear/i.test(d.drive || '') ? 'RWD' : /fwd|front/i.test(d.drive || '') ? 'FWD' : '';
+    const fuel = /electric/i.test(d.fuel || '') ? 'Electric' : /diesel/i.test(d.fuel || '') ? 'Diesel' : 'Gasoline';
+    const man = { year: d.year, spec: { make: tc(d.make), model: d.model, trim: d.trim || d.series || '', gen: '', engine: d.engine || '', hp: d.hp || null, tq: null, trans: '', drive, body, fuel, year: d.year, src: 'VIN (NHTSA)' } };
+    return { cands, man };
+  }
   async function hash(vin) {
     const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('drive-vin:' + vin.toUpperCase()));
     return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
@@ -56,11 +71,34 @@
     const v = c && c.vinv; if (!v || !c.vin || v.vin !== c.vin) return 0;
     if (v.status === 'approved') return 3; if (v.claimed) return 2; if (v.match === 'match') return 1; return 0;
   }
-  const NAMES = { 1: 'VIN checked', 2: 'VIN registered', 3: 'Verified owner' };
+  const NAMES = { 1: 'VIN Verified', 2: 'VIN Verified', 3: 'Owner Verified' };
+  /* The VIN Verified seal: a scalloped blue badge. Compact = white check (for small sizes); full = shield, car, "VIN" and check. */
+  let SCAL = null, uid = 0;
+  function scallop() {
+    if (SCAL) return SCAL;
+    const pts = [];
+    for (let i = 0; i < 144; i++) { const a = i / 144 * Math.PI * 2, r = 46 + 3.2 * Math.cos(a * 12); pts.push((50 + r * Math.sin(a)).toFixed(2) + ' ' + (50 - r * Math.cos(a)).toFixed(2)); }
+    return SCAL = 'M' + pts.join('L') + 'Z';
+  }
+  function seal(opt) {
+    opt = opt || {}; const g = 'vsg' + (++uid), owner = opt.owner;
+    const c1 = owner ? '#3d8bff' : '#2f8cff', c2 = owner ? '#0a3fc9' : '#0b56e0';
+    let h = '<svg class="vseal' + (opt.full ? ' full' : '') + '" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>';
+    h += '<path d="' + scallop() + '" fill="url(#' + g + ')"/>';
+    if (opt.full) {
+      h += '<path d="M50 18.5 L74 28 V50 C74 66 63.5 76.5 50 82.5 C36.5 76.5 26 66 26 50 V28 Z" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>';
+      h += '<path d="M38.5 44.5 L41.3 37.6 C41.9 36.2 43 35.4 44.5 35.4 H55.5 C57 35.4 58.1 36.2 58.7 37.6 L61.5 44.5 H63 C63.9 44.5 64.4 45.1 64.2 45.9 L63.9 46.5 H62.2 C62.9 47.3 63.2 48.2 63.2 49.4 V53.6 C63.2 54.3 62.7 54.8 62 54.8 H59.6 C58.9 54.8 58.4 54.3 58.4 53.6 V52.6 H41.6 V53.6 C41.6 54.3 41.1 54.8 40.4 54.8 H38 C37.3 54.8 36.8 54.3 36.8 53.6 V49.4 C36.8 48.2 37.1 47.3 37.8 46.5 H36.1 L35.8 45.9 C35.6 45.1 36.1 44.5 37 44.5 Z" fill="#fff"/><path d="M42.6 43.6 L44.4 38.9 C44.6 38.4 45 38.1 45.6 38.1 H54.4 C55 38.1 55.4 38.4 55.6 38.9 L57.4 43.6 Z" fill="' + c2 + '"/><ellipse cx="41.4" cy="48.6" rx="2.2" ry="1.3" fill="' + c2 + '"/><ellipse cx="58.6" cy="48.6" rx="2.2" ry="1.3" fill="' + c2 + '"/>';
+      h += '<text x="50" y="67.5" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-weight="800" font-size="12.5" fill="#fff" letter-spacing=".3">VIN</text>';
+      h += '<path d="M44.2 72.6 L48.2 76.4 L56 68.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>';
+    } else h += '<path d="M31 51.5 L44 64 L70 37.5" fill="none" stroke="#fff" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    return h + '</svg>';
+  }
   function badge(lv, opt) {
     if (!lv) return '';
     opt = opt || {};
-    return '<span class="vbadge l' + lv + (opt.icon ? ' ic' : '') + '" title="' + NAMES[lv] + '">' + D.ic(lv === 3 ? 'seal' : 'check') + (opt.icon ? '' : '<b>' + NAMES[lv] + '</b>') + '</span>';
+    const sl = seal({ owner: lv === 3 });
+    if (opt.icon) return '<span class="vbadge ic l' + lv + '" role="img" title="' + NAMES[lv] + '" aria-label="' + NAMES[lv] + '">' + sl + '</span>';
+    return '<span class="vbadge l' + lv + '" title="' + NAMES[lv] + '">' + sl + '<b>' + NAMES[lv] + '</b></span>';
   }
 
   /* ---- background check when a VIN is entered ---- */
@@ -82,7 +120,7 @@
       const lv = level(c), v = c.vinv && c.vinv.vin === c.vin ? c.vinv : null, net = D.net, online = net.on();
       const step = (n, title, state, body) => '<div class="vstep ' + state + '"><div class="vn">' + (state === 'done' ? D.ic('check') : n) + '</div><div class="grow"><h3>' + title + '</h3>' + body + '</div></div>';
       let h = '<div class="wrapx" style="padding-top:6px">';
-      h += '<div class="vhead">' + D.ui.carImg({ car: c }) + '<div class="grow"><div class="dim small">' + esc(c.year || '') + '</div><h2 style="margin:2px 0 6px">' + esc(D.st.carName(c, true).replace(/^\d{4}\s/, '')) + '</h2>' + (lv ? badge(lv) : '<span class="dim small">Not verified</span>') + '</div></div>';
+      h += '<div class="vhead">' + D.ui.carImg({ car: c }) + '<div class="grow"><div class="dim small">' + esc(c.year || '') + '</div><h2 style="margin:2px 0 6px">' + esc(D.st.carName(c, true).replace(/^\d{4}\s/, '')) + '</h2>' + (lv ? badge(lv) : '<span class="dim small">Not verified</span>') + '</div>' + (lv ? '<div class="vbig">' + seal({ full: true, owner: lv === 3 }) + '</div>' : '') + '</div>';
 
       // Step 1 — VIN check
       let b1;
@@ -94,11 +132,11 @@
         b1 = '<p class="dim small" style="margin-bottom:8px">' + (v.match === 'match' ? 'NHTSA\'s decoder confirms this VIN is a ' : v.match === 'mismatch' ? 'NHTSA decoded this VIN as a ' : 'NHTSA returned partial data: ') + '<b style="color:var(--ink)">' + esc([d.year, d.make, d.model, d.trim || d.series].filter(Boolean).join(' ')) + '</b>.</p>' +
           '<div class="vcks">' + ck(m.make, 'Make') + ck(m.model, 'Model') + ck(m.year, 'Year') + '</div>' +
           '<div class="list" style="margin-top:12px">' + [['Body', d.body], ['Engine', d.engine], ['Drive', d.drive], ['Fuel', d.fuel], ['Built', d.plant]].filter(x => x[1]).map(x => '<div class="li"><div class="grow dim">' + x[0] + '</div><div class="v" style="color:var(--ink)">' + esc(x[1]) + '</div></div>').join('') + '</div>' +
-          (v.match === 'mismatch' ? '<p class="small" style="color:var(--amber);margin:10px 0 0">The decoded car doesn\'t match what\'s in your garage. Edit the car (year, model) or the VIN so they agree. A VIN can\'t be verified while they differ.</p>' : '') +
+          (v.match === 'mismatch' ? '<p class="small" style="color:var(--amber);margin:10px 0 8px">This VIN belongs to a different car than the one in your garage. If the VIN is right, update the car to match it. Otherwise fix the VIN.</p><button class="btn sm" id="vFix">' + D.ic('vcheck') + 'Match my car to this VIN</button>' : '') +
           (!d.ok && d.note ? '<p class="tiny dim3" style="margin:8px 0 0">NHTSA: ' + esc(d.note) + '</p>' : '') +
           '<p class="tiny dim3" style="margin:8px 0 0">Source: NHTSA vPIC, checked ' + esc(D.f2.dayS(d.t)) + '. Coverage is best for cars sold in the US.</p><button class="lnk" id="vRe" style="margin-top:6px">Check again</button>';
       }
-      h += step(1, 'Check the VIN', v && v.match === 'match' ? 'done' : 'now', b1);
+      h += step(1, 'VIN Verified badge', v && v.match === 'match' ? 'done' : 'now', b1);
 
       // Step 2 — register
       let b2, s2 = 'todo';
@@ -106,8 +144,8 @@
       else if (v && v.taken) { s2 = 'now'; b2 = '<p class="small" style="color:var(--amber)">This VIN is already registered to another DRIVE account.</p><p class="dim small">If the car is yours (you bought it, or someone entered your VIN), complete owner verification below. A reviewed owner verification takes over the VIN.</p>'; }
       else if (!v || v.match !== 'match') b2 = '<p class="dim small">Available once the VIN check matches your car.</p>';
       else if (!online) { s2 = 'now'; b2 = '<p class="dim small">Registering needs the DRIVE network. ' + netWhy() + '</p>'; }
-      else { s2 = 'now'; b2 = '<p class="dim small">Puts the VIN on your account so it can\'t be used by anyone else. DRIVE stores only a one-way fingerprint of the VIN, never the VIN itself.</p><button class="btn sm" id="vReg">' + D.ic('lock') + 'Register VIN</button>'; }
-      h += step(2, 'Register it to you', s2, b2);
+      else { s2 = 'now'; b2 = '<p class="dim small">Locks this VIN to your account so nobody else can claim the same car, and shows your VIN Verified badge on your profile and on the map. DRIVE stores only a one-way fingerprint of the VIN, never the VIN itself.</p><button class="btn sm" id="vReg">' + D.ic('lock') + 'Lock VIN to my account</button>'; }
+      h += step(2, 'Show it to other drivers', s2, b2);
 
       // Step 3 — owner verification
       let b3, s3 = 'todo';
@@ -118,15 +156,16 @@
       else if (!online) { s3 = 'now'; b3 = '<p class="dim small">Needs the DRIVE network. ' + netWhy() + '</p>'; }
       else if (v && v.code && v.vid) { s3 = 'now'; b3 = proofForm(v); }
       else { s3 = 'now'; b3 = '<p class="dim small">Prove the car is in your hands: DRIVE gives you a one-time code, you photograph it next to the VIN plate and next to the car, and a person reviews it.</p><button class="btn sm" id="vStart">' + D.ic('seal') + 'Start owner verification</button>'; }
-      h += step(3, 'Verify you have the car', s3, b3);
+      h += step(3, 'Owner Verified (optional)', s3, b3);
 
-      h += '<div class="note" style="margin:18px 0 30px">' + D.ic('info') + '<span><b>What this proves.</b> VIN checked: the VIN is real and matches the model. VIN registered: no one else on DRIVE has claimed it. Verified owner: a reviewer saw the car and its VIN with your code, so you have access to it. None of these is a title or registration check; those records aren\'t public. Your full VIN is never shown to other people.</span></div></div>';
+      h += '<div class="note" style="margin:18px 0 30px">' + D.ic('info') + '<span><b>What the badges prove.</b> VIN Verified: the VIN is a real, valid VIN and it decodes to the car you listed. Once it\'s locked to your account, nobody else on DRIVE can claim the same VIN, and other drivers see your badge. Owner Verified: a reviewer also saw the car and its VIN plate with your one-time code. None of these is a title or registration check; those records aren\'t public. Your full VIN is never shown to other people.</span></div></div>';
       api.body.innerHTML = h;
       const $ = s => api.body.querySelector(s);
       if ($('#vAdd')) $('#vAdd').onclick = () => { api.close(); D.garage.editCar(c); };
       const doDecode = async btn => { btn.disabled = true; btn.innerHTML = 'Checking…'; try { const d = await decode(c.vin), m = compare(c, d); c.vinv = Object.assign({}, c.vinv && c.vinv.vin === c.vin ? c.vinv : {}, { vin: c.vin, dec: d, cmp: m, match: m.result, t: Date.now() }); D.save(); api.refresh(); D.refreshTab(); } catch (e) { btn.disabled = false; btn.innerHTML = 'Check with NHTSA'; const r = $('#vDecR'); if (r) r.innerHTML = '<p class="small" style="color:var(--amber);margin:8px 0 0">' + esc(e.message) + '</p>'; else D.toast(esc(e.message), 'warn'); } };
       if ($('#vDec')) $('#vDec').onclick = e => doDecode(e.currentTarget);
       if ($('#vRe')) $('#vRe').onclick = e => doDecode(e.currentTarget);
+      if ($('#vFix')) $('#vFix').onclick = () => { const o = carFromVin(v.dec); pickModel(o, (vid, man) => { applyVin(c, v.dec, vid, man); api.refresh(); D.refreshTab(); D.toast('VIN Verified', 'vcheck'); }); };
       if ($('#vReg')) $('#vReg').onclick = async e => {
         const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Registering…';
         try { const hsh = await hash(c.vin), d = v.dec; const r = await D.net.rpc('vin_claim', { vhash: hsh, plabel: D.st.carName(c, true), pdecoded: { make: d.make, model: d.model, year: d.year, trim: d.trim, body: d.body } }); c.vinv.hash = hsh; if (r === 'taken') { c.vinv.taken = true; } else { c.vinv.claimed = true; c.vinv.taken = false; D.toast('VIN registered to you', 'lock'); } D.save(); api.refresh(); D.refreshTab(); }
@@ -201,5 +240,18 @@
     } });
   }
 
-  D.verify = { decode, compare, hash, level, badge, page, autoCheck, sync, adminPage, validFormat, mask, NAMES };
+  function applyVin(c, d, vid, man) {
+    if (vid) { c.vid = vid; c.spec = null; } else { c.vid = null; c.spec = man.spec; }
+    c.year = d.year || c.year; const m = compare(c, d);
+    c.vinv = Object.assign({}, c.vinv && c.vinv.vin === c.vin ? c.vinv : {}, { vin: c.vin, dec: d, cmp: m, match: m.result, t: Date.now() }); D.save();
+    if (D.net.on() && c.id === D.S.active) D.net.syncProfile().catch(() => { });
+  }
+  /* If several reference models fit the VIN (e.g. trims), let the owner choose; otherwise use the VIN's own details. */
+  function pickModel(o, cb) {
+    if (!o.cands.length) { cb(null, o.man); return; }
+    const s = D.sheet({ title: 'Which one is yours?', html: '<p class="dim small" style="margin-top:0">The VIN says ' + esc([o.man.year, o.man.spec.make, o.man.spec.model].join(' ')) + '. Pick the version you have.</p>' + o.cands.map(v => '<button class="vpick" data-v="' + v.id + '">' + D.ui.carImg({ vid: v.id, cls: 'thumb' }) + '<div class="grow"><div style="font-weight:650">' + esc(v.make + ' ' + v.model) + '</div><div class="small dim">' + esc([v.trim !== 'Base' ? v.trim : null, v.gen].filter(Boolean).join(' · ')) + '</div></div></button>').join('') + '<button class="btn line block" id="pmN" style="margin-top:10px">None of these · use the VIN details</button>' });
+    s.body.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { s.close(); cb(b.dataset.v, null); });
+    s.body.querySelector('#pmN').onclick = () => { s.close(); cb(null, o.man); };
+  }
+  D.verify = { seal, carFromVin, pickModel, applyVin, decode, compare, hash, level, badge, page, autoCheck, sync, adminPage, validFormat, mask, NAMES };
 })(window.D);

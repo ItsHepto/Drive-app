@@ -14,7 +14,7 @@
       S.cars.forEach(c => {
         const b = D.st.currentBuild(c), odo = D.st.odometer(c), last = D.st.tripsFor(c.id)[0];
         h += '<button class="gcar" data-act="openCar" data-id="' + c.id + '">' + D.ui.carImg({ car: c, credit: true }) +
-          '<div class="meta"><div class="row sb"><div class="y">' + esc((c.year || '') + (c.nick ? ' · “' + c.nick + '”' : '')) + '</div>' + (c.id === S.active ? '<span class="badge acc">Current</span>' : '') + '</div><h3>' + (D.verify.level(c) ? '<span style="float:right;margin-top:4px">' + D.verify.badge(D.verify.level(c), { icon: true }) + '</span>' : '') + '' + esc(D.st.carName(c).replace(/^\d{4}\s/, '')) + '</h3>' +
+          '<div class="meta"><div class="row sb"><div class="y">' + esc((c.year || '') + (c.nick ? ' · “' + c.nick + '”' : '')) + '</div>' + (c.id === S.active ? '<span class="badge acc">Current</span>' : '') + '</div><h3>' + esc(D.st.carName(c).replace(/^\d{4}\s/, '')) + (D.verify.level(c) ? D.verify.badge(D.verify.level(c), { icon: true }) : '') + '</h3>' +
           '<div class="s">' + [odo != null ? D.fmt.n(odo) + ' mi' : null, b.name + ' build', (c.mods || []).length ? (c.mods.length + ' mod' + (c.mods.length > 1 ? 's' : '')) : null, last ? 'Last drive ' + D.f2.dayS(last.t0).toLowerCase() : null].filter(Boolean).map(esc).join(' · ') + '</div></div></button>';
       });
       h += '<button class="addcar" data-act="addCar"><span>' + D.ic('plus') + 'Add another vehicle</span></button>';
@@ -28,12 +28,12 @@
       const S = D.S, c = S.cars.find(x => x.id === id); if (!c) { api.close(); return; }
       const f = D.st.factory(c), b = D.st.currentBuild(c), odo = D.st.odometer(c), trips = D.st.tripsFor(c.id), tt = D.st.totals(trips);
       const runs = S.perf.filter(r => r.car === c.id);
-      let h = '<div class="hero">' + D.ui.carImg({ car: c, credit: true, eager: true }) + '<div class="cap"><div class="y">' + esc([c.year, f.gen, c.color].filter(Boolean).join(' · ')) + '</div><h1>' + esc(c.nick || ((f.make || '') + ' ' + (f.model || ''))) + '</h1><div class="tr">' + esc(c.nick ? D.st.carName(c) : (f.trim && f.trim !== 'Base' ? f.trim : '')) + '</div></div></div>';
+      let h = '<div class="hero">' + D.ui.carImg({ car: c, credit: true, eager: true }) + '<div class="cap"><div class="y">' + esc([c.year, f.gen, c.color].filter(Boolean).join(' · ')) + '</div><h1>' + esc(c.nick || ((f.make || '') + ' ' + (f.model || ''))) + (D.verify.level(c) ? D.verify.badge(D.verify.level(c), { icon: true }) : '') + '</h1><div class="tr">' + esc(c.nick ? D.st.carName(c) : (f.trim && f.trim !== 'Base' ? f.trim : '')) + '</div></div></div>';
       h += '<div class="' + W + '">';
       h += '<div class="stats" style="--n:3;margin-top:18px"><div><b>' + (odo != null ? D.fmt.n(odo) : '—') + '<small>mi</small></b><span>Odometer' + (c.trackedMi ? ' · est.' : '') + '</span></div><div><b>' + D.fmt.dist(tt.dist) + '<small>' + D.fmt.du() + '</small></b><span>With DRIVE</span></div><div><b style="font-family:var(--ui);font-size:21px;font-weight:650;line-height:1.3">' + esc(b.name) + '</b><span>Current build</span></div></div>';
       h += '<div class="row" style="margin-top:18px;gap:8px;flex-wrap:wrap">' + (c.id !== S.active ? '<button class="btn sm" id="cAct">' + D.ic('check') + 'Make current</button>' : '<span class="badge acc" style="height:36px;padding:0 12px">Current vehicle</span>') + '<button class="btn sm ghost" id="cEdit">' + D.ic('edit') + 'Edit</button><button class="btn sm ghost" id="cShare">' + D.ic('share') + 'Build sheet</button></div>';
       const vl = D.verify.level(c);
-      h += '<button class="verrow" id="cVer">' + (vl ? D.verify.badge(vl) : '<span class="vbadge l0">' + D.ic('seal') + '<b>Not verified</b></span>') + '<span class="grow dim small">' + (vl === 3 ? 'Owner verified by review' : vl === 2 ? 'VIN registered to you · verify ownership next' : vl === 1 ? 'VIN matches · register it to you next' : c.vin ? 'Check your VIN' : 'Add your VIN to prove this car is real') + '</span>' + D.ic('chev', 'chev') + '</button>';
+      h += '<button class="verrow" id="cVer">' + (vl ? D.verify.badge(vl) : '<span class="vbadge l0">' + D.ic('seal') + '<b>Not verified</b></span>') + '<span class="grow dim small">' + (vl === 3 ? 'Owner verified by review' : vl === 2 ? 'Locked to your account · shown to other drivers' : vl === 1 ? (D.net.on() ? 'Lock it to your account so others see it' : 'VIN matches this car') : c.vin ? (c.vinv && c.vinv.vin === c.vin && c.vinv.match === 'mismatch' ? 'VIN belongs to a different car · fix it' : 'Check your VIN to get the badge') : 'Add your VIN to get the VIN Verified badge') + '</span>' + D.ic('chev', 'chev') + '</button>';
       const P = c.photos || [];
       h += '<div class="sec"><div class="sech"><h2>Photos</h2>' + (P.length > 1 ? '<span class="dim small">Tap to set cover</span>' : '') + '</div><div class="gal">' + P.map((p, i) => '<img src="' + esc(p) + '" data-ph="' + i + '" alt="Photo ' + (i + 1) + '" style="' + ((c.hero || 0) === i ? 'outline:2px solid var(--ink);outline-offset:2px' : '') + '">').join('') + '<button class="addp" id="cPh" aria-label="Add photo">' + D.ic('camera') + '</button></div>' +
         (!P.length ? '<p class="tiny dim3" style="margin:10px 0 0">' + (D.PHOTOS && D.PHOTOS[c.vid] ? 'Showing a licensed reference photo of this model, not your car. ' + esc(D.ui.credit(c.vid)) + '. Add your own and it replaces this everywhere.' : 'Add a photo of your car. Until then DRIVE shows an illustration.') + '</p>' : '') + '</div>';
@@ -232,7 +232,7 @@
     const pg = D.ui.push({ title: 'Add a vehicle', render: api => {
       let h = '<div class="' + W + '">';
       if (st.manual) h += manualForm();
-      else if (!st.make) h += '<h2 style="font:700 28px/1.1 var(--ui);letter-spacing:-.02em;margin:6px 0 6px">What do you drive?</h2><p class="dim" style="margin:0 0 18px">' + D.VEH.length + ' models in the reference database so far. If yours is missing, add it manually.</p><div class="search" style="margin-bottom:16px"><span>' + D.ic('search') + '</span><input class="inp" id="aQ" placeholder="Search make or model" value="' + esc(st.q) + '" autocomplete="off"></div><div id="aRes"></div>';
+      else if (!st.make) h += '<h2 style="font:700 28px/1.1 var(--ui);letter-spacing:-.02em;margin:6px 0 6px">What do you drive?</h2><p class="dim" style="margin:0 0 16px">Any car works. Add it by VIN and it\'s VIN Verified straight away, or pick it from the list.</p><button class="vinadd" id="aVin">' + D.verify.seal() + '<span class="grow"><b>Add by VIN</b><small>Any make, any model · instant VIN Verified badge</small></span>' + D.ic('chev', 'chev') + '</button><div class="kick" style="margin:22px 0 10px">Or choose from ' + D.VEH.length + ' models</div><div class="search" style="margin-bottom:16px"><span>' + D.ic('search') + '</span><input class="inp" id="aQ" placeholder="Search make or model" value="' + esc(st.q) + '" autocomplete="off"></div><div id="aRes"></div>';
       else {
         const L = D.VEH.filter(v => v.make === st.make).sort((a, b) => a.model.localeCompare(b.model) || b.year - a.year);
         h += '<div class="kick" style="margin:6px 0 4px">' + esc(st.make.toUpperCase()) + '</div><h2 style="font:700 28px/1.1 var(--ui);letter-spacing:-.02em;margin:0 0 16px">Which model?</h2>' + L.map(vpick).join('') + '<button class="btn line block" id="aMan" style="margin:10px 0 30px">My ' + esc(st.make) + ' isn\'t listed</button>';
@@ -249,6 +249,7 @@
           out.querySelectorAll('[data-vid]').forEach(b => b.onclick = () => details(b.dataset.vid));
         };
         $('#aQ').oninput = e => { st.q = e.target.value; draw(); }; draw();
+        $('#aVin').onclick = () => vinAdd();
       } else {
         api.body.querySelectorAll('[data-vid]').forEach(b => b.onclick = () => details(b.dataset.vid));
         $('#aMan').onclick = () => { st.manual = true; api.refresh(); };
@@ -271,11 +272,32 @@
       };
     }
   }
-  function details(vid, man) {
+  /* Add any car from its VIN: NHTSA decodes it, then the car starts out VIN Verified. */
+  function vinAdd() {
+    const s = D.sheet({ title: 'Add by VIN', html: '<div style="display:flex;justify-content:center;margin:2px 0 12px"><div class="vbig">' + D.verify.seal({ full: true }) + '</div></div><p class="dim small" style="margin:0 0 14px;text-align:center">The 17-character VIN is on the driver-side door jamb, at the base of the windshield, and on your registration or insurance card. It\'s checked with the free US government decoder (NHTSA) and never shown to other people.</p><div class="field"><label>VIN</label><input class="inp" id="vaV" maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="17 characters" style="font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase"></div><div id="vaR"></div><button class="btn block" id="vaGo" style="margin-top:6px">' + D.ic('search') + 'Look up my car</button>' });
+    const $ = q => s.body.querySelector(q), inp = $('#vaV');
+    inp.oninput = () => { const p = inp.selectionStart; inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); try { inp.setSelectionRange(p, p); } catch (e) { } };
+    $('#vaGo').onclick = async () => {
+      const vin = inp.value.trim().toUpperCase(), out = $('#vaR'), btn = $('#vaGo');
+      if (!D.verify.validFormat(vin)) { out.innerHTML = '<p class="small" style="color:var(--amber);margin:0 0 10px">That isn\'t a valid VIN. Check for 17 characters; VINs never use the letters I, O or Q.</p>'; return; }
+      btn.disabled = true; btn.innerHTML = 'Looking up…';
+      let d;
+      try { d = await D.verify.decode(vin); } catch (e) { btn.disabled = false; btn.innerHTML = D.ic('search') + 'Try again'; out.innerHTML = '<p class="small" style="color:var(--amber);margin:0 0 10px">' + esc(e.message || 'Couldn\'t reach the NHTSA decoder. Check your connection and try again.') + '</p>'; return; }
+      btn.disabled = false; btn.innerHTML = D.ic('search') + 'Look up my car';
+      if (!d.ok || !d.make || !d.year) { out.innerHTML = '<p class="small" style="color:var(--amber);margin:0 0 10px">NHTSA couldn\'t decode this VIN' + (d.note ? ': ' + esc(d.note) : '') + '. Check it for typos. Cars built for outside the US may not decode; you can still add yours from the list and enter the VIN later.</p>'; return; }
+      s.close();
+      const o = D.verify.carFromVin(d);
+      D.verify.pickModel(o, (vid, man) => details(vid, man || { year: d.year, spec: null }, { vin, dec: d }));
+    };
+    setTimeout(() => inp.focus(), 300);
+  }
+  function details(vid, man, vinInfo) {
     const v = vid ? D.vById(vid) : null;
-    const c = { id: 'car-' + D.uid(), vid: vid || null, year: man ? man.year : v.yrs[1], nick: '', color: '', colorHex: null, photos: [], odo: null, trackedMi: 0, purchase: {}, plate: '', vin: '', fuel: v ? v.fuel : man.spec.fuel, modStatus: 'stock', builds: [{ id: 'b-' + D.uid(), name: 'Stock', date: null, notes: 'Factory configuration.' }], mods: [], maint: [], dyno: [], spec: man ? man.spec : null, added: Date.now() };
+    if (vid && vinInfo) man = null;
+    const c = { id: 'car-' + D.uid(), vid: vid || null, year: vinInfo ? vinInfo.dec.year : man ? man.year : v.yrs[1], nick: '', color: '', colorHex: null, photos: [], odo: null, trackedMi: 0, purchase: {}, plate: '', vin: '', fuel: v ? v.fuel : man.spec.fuel, modStatus: 'stock', builds: [{ id: 'b-' + D.uid(), name: 'Stock', date: null, notes: 'Factory configuration.' }], mods: [], maint: [], dyno: [], spec: man ? man.spec : null, added: Date.now() };
+    if (vinInfo) { c.vin = vinInfo.vin; const m = D.verify.compare(c, vinInfo.dec); c.vinv = { vin: c.vin, dec: vinInfo.dec, cmp: m, match: m.result, t: Date.now() }; }
     D.ui.push({ title: 'Details', render: api => {
-      api.body.innerHTML = '<div class="gcar" id="dHero" style="margin:0 0 6px;pointer-events:none">' + D.ui.carImg({ car: c, credit: true }) + '</div><div class="' + W + '"><h2 style="font:700 24px/1.15 var(--ui);letter-spacing:-.02em;margin:4px 0 16px">' + esc(D.st.carName(c)) + '</h2><button class="btn ghost block" id="dPh" style="margin-bottom:18px">' + D.ic('camera') + 'Add a photo of your car</button>' + detailsForm(c, true) + '<button class="btn block" id="dGo" style="margin:6px 0 30px">Add to garage</button></div>';
+      api.body.innerHTML = '<div class="gcar" id="dHero" style="margin:0 0 6px;pointer-events:none">' + D.ui.carImg({ car: c, credit: true }) + '</div><div class="' + W + '"><h2 style="font:700 24px/1.15 var(--ui);letter-spacing:-.02em;margin:4px 0 ' + (vinInfo ? '8px' : '16px') + '">' + esc(D.st.carName(c)) + (D.verify.level(c) ? D.verify.badge(D.verify.level(c), { icon: true }) : '') + '</h2>' + (vinInfo ? '<p style="margin:0 0 16px">' + (D.verify.level(c) ? D.verify.badge(D.verify.level(c)) + ' <span class="small dim">VIN ' + esc(D.verify.mask(c.vin)) + '</span>' : '<span class="small" style="color:var(--amber)">The VIN didn\'t match this model exactly. You can still add it and fix it from the car page.</span>') + '</p>' : '') + '<button class="btn ghost block" id="dPh" style="margin-bottom:18px">' + D.ic('camera') + 'Add a photo of your car</button>' + detailsForm(c, true) + '<button class="btn block" id="dGo" style="margin:6px 0 30px">Add to garage</button></div>';
       bindDetails(api.body, c);
       api.body.querySelector('#dPh').onclick = () => D.ui.pickImage(1600, u => { c.photos = [u]; c.hero = 0; api.body.querySelector('#dHero').innerHTML = D.ui.carImg({ car: c }); api.body.querySelector('#dPh').innerHTML = D.ic('check') + 'Photo added'; });
       api.body.querySelector('#dGo').onclick = () => {
@@ -284,7 +306,7 @@
         c.builds[0].date = c.purchase.date || null;
         D.S.cars.push(c); if (!D.S.active || D.S.cars.length === 1) D.S.active = c.id;
         if (D.save(true) === false) { D.S.cars.pop(); D.toast('Storage is full. Try without a photo.', 'warn'); return; }
-        D.ach.check(); D.ui.popAll(); if (D.onCarAdded) D.onCarAdded(c); D.go('garage'); D.drive.refresh(); D.toast(esc(D.st.carName(c, true)) + ' added to your garage', 'check'); setTimeout(() => D.verify.autoCheck(c), 1200); if (D.net.on()) D.net.syncProfile().catch(() => { });
+        D.ach.check(); D.ui.popAll(); if (D.onCarAdded) D.onCarAdded(c); D.go('garage'); D.drive.refresh(); D.toast(esc(D.st.carName(c, true)) + ' added to your garage' + (D.verify.level(c) ? ' · VIN Verified' : ''), D.verify.level(c) ? 'vcheck' : 'check'); if (!vinInfo) setTimeout(() => D.verify.autoCheck(c), 1200); if (D.net.on()) D.net.syncProfile().catch(() => { });
       };
     } });
   }

@@ -54,7 +54,7 @@
     if (V.layers.drivers !== false && SS().showDrivers) L.drivers.forEach(d => {
       const car = d.car_label ? d.car_label.replace(/^\d{4}\s/, '') : '';
       out.push({ id: 'd-' + d.id, lat: d.lat, lon: d.lon, z: d.friend ? 30 : 20, cls: 'mk-dv' + (d.friend ? ' fr' : '') + (d.precise ? '' : ' apx') + (d.demo ? ' demo' : ''),
-        html: '<div class="dv">' + (d.precise && d.hdg != null ? '<b class="hd" style="transform:rotate(' + Math.round(d.hdg) + 'deg)"></b>' : '') + '<div class="av">' + avatarHtml(d.name, d.avatar_url) + '</div>' + (d.verify_level >= 3 ? '<span class="vs">' + D.ic('seal') + '</span>' : '') + '</div><div class="dvl">' + esc((d.name || d.handle || 'Driver').split(' ')[0]) + (car ? '<small>' + esc(car) + '</small>' : '') + '</div>',
+        html: '<div class="dv">' + (d.precise && d.hdg != null ? '<b class="hd" style="transform:rotate(' + Math.round(d.hdg) + 'deg)"></b>' : '') + '<div class="av">' + avatarHtml(d.name, d.avatar_url) + '</div>' + (d.verify_level >= 2 ? '<span class="vs">' + D.verify.seal({ owner: d.verify_level >= 3 }) + '</span>' : '') + '</div><div class="dvl">' + esc((d.name || d.handle || 'Driver').split(' ')[0]) + (car ? '<small>' + esc(car) + '</small>' : '') + '</div>',
         onTap: () => driverCard(d) });
     });
     if (V.layers.reports !== false && SS().showReports) L.reports.forEach(r => {
