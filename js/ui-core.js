@@ -47,7 +47,7 @@
     const car = o.car || null, vid = o.vid || (car && car.vid);
     const v = vid ? D.vById(vid) : null;
     const p = photoFor(car, vid);
-    if (p) return '<div class="ph-img ' + (o.cls || '') + '"><img src="' + esc(p.src) + '" alt="' + esc(v ? v.name : 'Vehicle photo') + '"' + (o.eager ? '' : ' loading="lazy"') + ' decoding="async">' + (o.credit && p.credit ? '<div class="credit">Photo: ' + esc(p.credit) + '</div>' : '') + '</div>';
+    if (p) return '<div class="ph-img ' + (o.cls || '') + '"><img src="' + esc(p.src) + '" alt="' + esc(v ? v.make + ' ' + v.model : 'Vehicle photo') + '"' + (o.eager ? '' : ' loading="lazy"') + ' decoding="async">' + (o.credit && p.credit ? '<div class="credit">Photo: ' + esc(p.credit) + '</div>' : '') + '</div>';
     const art = v || { id: 'x', name: car ? D.st.carName(car) : 'Vehicle', body: (car && car.spec && car.spec.body) || 'sedan', color: '#8a8d92' };
     const col = car && car.colorHex ? car.colorHex : art.color;
     return '<div class="ph-img art ' + (o.cls || '') + '">' + D.art.carSVG(Object.assign({}, art), { paint: col, kit: 0 }) + (o.label !== false && o.credit ? '<div class="ill">ILLUSTRATION</div>' : '') + '</div>';

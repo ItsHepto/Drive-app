@@ -196,7 +196,8 @@
         it('Vehicle data', 'Manufacturer specifications for listed models, with estimates marked. Live engine data needs a supported OBD-II adapter and the native app; until then it shows as unavailable.') +
         it('Community', 'No accounts or server yet. Posts, convoys and meets are stored on this phone. Demo people exist only in demo mode.') +
         it('Photos', 'Your photos always take priority. Reference photos come from Wikimedia Commons under their stated licences, credited on the image; otherwise DRIVE shows an illustration.') +
-        '</div><p class="tiny dim3" style="margin:14px 2px 30px">Map data © OpenStreetMap contributors · Tiles: OpenFreeMap / OpenMapTiles · MapLibre GL JS (BSD-3-Clause).</p></div>';
+        '</div><p class="tiny dim3" style="margin:14px 2px 0">Map data © OpenStreetMap contributors · Tiles: OpenFreeMap / OpenMapTiles · MapLibre GL JS (BSD-3-Clause).</p>' +
+        (D.PHOTOS && Object.keys(D.PHOTOS).length ? '<div class="sec"><div class="sech"><h2>Photo credits</h2></div><p class="tiny dim3" style="margin:0 2px 10px">Reference photos of each model, from Wikimedia Commons. They show the model, not any owner\'s car. Resized for the app.</p><div class="list">' + Object.keys(D.PHOTOS).sort().map(id => { const P = D.PHOTOS[id], v = D.vById(id); return '<a class="li" href="' + esc(P.u) + '" target="_blank" rel="noopener"><div class="grow"><div class="t" style="font-size:14px">' + esc(v ? v.make + ' ' + v.model + (v.trim && v.trim !== 'Base' ? ' ' + v.trim : '') : id) + '</div><div class="s">' + esc(P.a) + ' · ' + esc(P.l) + '</div></div></a>'; }).join('') + '</div></div>' : '') + '<div style="height:30px"></div></div>';
     } });
   }
   function diagPage() {
