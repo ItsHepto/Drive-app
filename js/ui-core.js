@@ -201,6 +201,66 @@
   }
   function toggle(on, attrs) { return '<button class="tog' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" ' + (attrs || '') + '></button>'; }
 
+  /* ---------- image crop editor: pick a photo, drag / pinch / slide to frame it ---------- */
+  const BANNERS = { carbon: 'Carbon', sunset: 'Sunset', ocean: 'Ocean', green: 'Racing green', rosso: 'Rosso', violet: 'Midnight', gold: 'Gold', ice: 'Ice' };
+  function bannerHTML(b, car, cls) {
+    if (b && /^preset:[a-z]+$/.test(b) && BANNERS[b.slice(7)]) return '<div class="ph-img bnr g-' + b.slice(7) + ' ' + (cls || '') + '"><i class="bnl"></i></div>';
+    if (b && (/^data:image\/(jpeg|png|webp);base64,/.test(b) || /^https:\/\//.test(b))) return '<div class="ph-img bnr ' + (cls || '') + '"><img src="' + esc(b) + '" alt="" decoding="async"></div>';
+    return car ? carImg({ car, eager: true }) : '<div class="ph-img art"></div>';
+  }
+  function cropImage(o, cb) {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      const url = URL.createObjectURL(f), im = new Image();
+      im.onload = () => {
+        // downscale huge camera photos once so dragging stays smooth
+        const k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); cropEditor(c, o, cb);
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); D.toast('That image could not be read', 'warn'); };
+      im.src = url;
+    };
+    inp.click();
+  }
+  function cropEditor(src, o, cb) {
+    const A = o.aspect || 1, ov = document.createElement('div');
+    ov.className = 'crop'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    ov.innerHTML = '<div class="crhd"><button class="crb" data-cx>Cancel</button><b>' + esc(o.title || 'Move and scale') + '</b><button class="crb ok" data-ok>Choose</button></div><div class="crst"><canvas></canvas><div class="crfr' + (o.round ? ' rd' : '') + '"></div></div><div class="crft"><div class="crz">' + D.ic('minus') + '<input type="range" min="1" max="5" step="0.01" value="1" aria-label="Zoom">' + D.ic('plus') + '</div><p>Drag to move · pinch or slide to zoom</p></div>';
+    document.body.appendChild(ov);
+    const st = ov.querySelector('.crst'), cv = st.querySelector('canvas'), fr = ov.querySelector('.crfr'), rg = ov.querySelector('input'), ctx = cv.getContext('2d');
+    const iw = src.width, ih = src.height; let W, H, fw, fh, base, z = 1, x = 0, y = 0, dpr = Math.min(3, window.devicePixelRatio || 1);
+    function layout() {
+      W = st.clientWidth; H = st.clientHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      fw = Math.min(W - 32, (H - 32) * A); fh = fw / A;
+      Object.assign(fr.style, { width: fw + 'px', height: fh + 'px', left: (W - fw) / 2 + 'px', top: (H - fh) / 2 + 'px' });
+      base = Math.max(fw / iw, fh / ih); clamp(); draw();
+    }
+    function clamp() { const s = base * z, mx = Math.max(0, (iw * s - fw) / 2), my = Math.max(0, (ih * s - fh) / 2); x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); }
+    function draw() { const s = base * z; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, W / 2 + x - iw * s / 2, H / 2 + y - ih * s / 2, iw * s, ih * s); }
+    function zoomTo(nz) { const r = Math.max(1, Math.min(5, nz)) / z; x *= r; y *= r; z *= r; rg.value = z; clamp(); draw(); }
+    const P = new Map(); let pinch = null;
+    st.addEventListener('pointerdown', e => { st.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; } });
+    st.addEventListener('pointermove', e => {
+      const p = P.get(e.pointerId); if (!p) return;
+      if (P.size === 1) { x += e.clientX - p.x; y += e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; clamp(); draw(); return; }
+      p.x = e.clientX; p.y = e.clientY; const [a, b] = [...P.values()]; if (pinch) zoomTo(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d);
+    });
+    const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; };
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    st.addEventListener('wheel', e => { e.preventDefault(); zoomTo(z * (e.deltaY < 0 ? 1.08 : 0.93)); }, { passive: false });
+    rg.oninput = () => zoomTo(+rg.value);
+    const close = () => { window.removeEventListener('resize', layout); ov.remove(); };
+    ov.querySelector('[data-cx]').onclick = close;
+    ov.querySelector('[data-ok]').onclick = () => {
+      const s = base * z, cx = iw / 2 - x / s, cy = ih / 2 - y / s, sw = fw / s, sh = fh / s;
+      const [ow, oh] = o.out || [600, Math.round(600 / A)], c = document.createElement('canvas'); c.width = ow; c.height = oh;
+      const cc = c.getContext('2d'); cc.imageSmoothingQuality = 'high'; cc.drawImage(src, cx - sw / 2, cy - sh / 2, sw, sh, 0, 0, ow, oh);
+      close(); cb(c.toDataURL('image/jpeg', o.q || .84));
+    };
+    window.addEventListener('resize', layout); requestAnimationFrame(layout);
+  }
   /* daily streak card (compact on the Drive tab) */
   function streakCard(k, compact) {
     const L = ['M', 'T', 'W', 'T', 'F', 'S', 'S'], d0 = new Date(); const lab = i => { const d = new Date(d0.getTime() - (6 - i) * 864e5); return L[(d.getDay() + 6) % 7]; };
@@ -208,5 +268,5 @@
     const dots = '<div class="skd">' + k.week.map((on, i) => '<span class="' + (on ? 'on' : '') + (i === 6 ? ' td' : '') + '"><i></i><small>' + lab(i) + '</small></span>').join('') + '</div>';
     return '<div class="streak' + (compact ? ' cmp' : '') + (k.cur ? ' hot' : '') + (k.atRisk ? ' risk' : '') + '"><div class="skf">' + D.ic('flame') + '</div><div class="grow"><b>' + (k.cur ? k.cur + '-day streak' : 'No streak yet') + '</b><span>' + sub + (k.best > k.cur && !compact ? ' · Best ' + k.best + ' days' : '') + '</span></div>' + dots + '</div>';
   }
-  D.ui = { streakCard, push, pop, popAll, refreshPages, photoFor, carImg, imgFail, silHTML, silKind, logo, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
+  D.ui = { cropImage, bannerHTML, BANNERS, streakCard, push, pop, popAll, refreshPages, photoFor, carImg, imgFail, silHTML, silKind, logo, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
 })(window.D);

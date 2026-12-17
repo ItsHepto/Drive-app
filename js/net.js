@@ -84,16 +84,29 @@
   async function syncProfile() {
     if (!sess) return null;
     const p = localProfile(); if (!p.handle) p.handle = 'driver' + sess.uid.replace(/-/g, '').slice(0, 6);
-    if (D.S.net && D.S.net.avatarUrl) p.avatar_url = D.S.net.avatarUrl;
+    const n = D.S.net || {}, pb = D.S.profile.banner;
+    p.avatar_url = D.S.profile.photo && n.avatarUrl ? n.avatarUrl : null;
+    p.banner_url = pb && /^preset:/.test(pb) ? pb : pb && n.bannerUrl ? n.bannerUrl : null;
     try { return await upsertProfile(p); }
     catch (e) { if (/duplicate|unique|23505/i.test(e.message + e.code)) { p.handle = (p.handle.slice(0, 18) + Math.floor(Math.random() * 9000 + 1000)); D.S.profile.handle = p.handle; D.save(); return upsertProfile(p); } throw e; }
   }
-  async function uploadAvatar(dataUrl) {
-    const blob = await (await fetch(dataUrl)).blob();
-    const path = sess.uid + '/avatar-' + Date.now() + '.jpg';
+  // profile picture and banner live in the public 'avatars' bucket, in the user's own folder; the previous file is removed
+  async function uploadPic(kind, dataUrl) {
+    const blob = await (await fetch(dataUrl)).blob(), n = D.S.net, old = n[kind + 'Path'];
+    const path = sess.uid + '/' + kind + '-' + Date.now() + '.jpg';
     await upload('avatars', path, blob);
-    D.S.net.avatarUrl = publicUrl('avatars', path); D.save();
-    return syncProfile();
+    n[kind + 'Url'] = publicUrl('avatars', path); n[kind + 'Path'] = path; D.save();
+    if (old && old !== path) removeFiles('avatars', [old]).catch(() => { });
+    return path;
+  }
+  async function uploadAvatar(dataUrl) { await uploadPic('avatar', dataUrl); return syncProfile(); }
+  // after the profile editor saves: upload what changed, forget what was removed, then sync
+  async function syncPics(ch) {
+    if (!sess) return null;
+    const P = D.S.profile, n = D.S.net;
+    if (ch.photo) { if (P.photo) await uploadPic('avatar', P.photo); else { if (n.avatarPath) removeFiles('avatars', [n.avatarPath]).catch(() => { }); n.avatarUrl = n.avatarPath = null; } }
+    if (ch.banner) { if (P.banner && /^data:/.test(P.banner)) await uploadPic('banner', P.banner); else { if (n.bannerPath) removeFiles('avatars', [n.bannerPath]).catch(() => { }); n.bannerUrl = n.bannerPath = null; } }
+    D.save(); return syncProfile();
   }
 
   /* ---- lifecycle ---- */
@@ -113,7 +126,8 @@
       if (!sess) await signUp();
       D.S.net = Object.assign(D.S.net || {}, { joined: true, at: Date.now() }); D.save();
       N.me = sess.uid;
-      if (D.S.profile.photo && !D.S.net.avatarUrl) { try { await uploadAvatar(D.S.profile.photo); } catch (e) { D.err('avatar', e); } }
+      if (D.S.profile.photo && !D.S.net.avatarUrl) { try { await uploadPic('avatar', D.S.profile.photo); } catch (e) { D.err('avatar', e); } }
+      if (D.S.profile.banner && /^data:/.test(D.S.profile.banner) && !D.S.net.bannerUrl) { try { await uploadPic('banner', D.S.profile.banner); } catch (e) { D.err('banner', e); } }
       N.profile = await syncProfile(); set('on'); return N.profile;
     } catch (e) { set('error', e.message); throw e; }
   }
@@ -125,6 +139,6 @@
   const on = () => N.status === 'on';
   const label = () => ({ off: 'Off', demo: 'Demo data', unconfigured: 'Not set up yet', sandbox: 'Unavailable in this preview', signedout: 'Not joined', connecting: 'Connecting…', on: 'Connected', error: 'Connection problem' })[N.status] || N.status;
 
-  Object.assign(N, { cfg, configured, sandboxed, start, join, leave, rpc, upload, removeFiles, signedUrl, publicUrl, getProfile, syncProfile, uploadAvatar, setServer, on, label, subscribe: f => { N.subs.add(f); return () => N.subs.delete(f); } });
+  Object.assign(N, { cfg, configured, sandboxed, start, join, leave, rpc, upload, removeFiles, signedUrl, publicUrl, getProfile, syncProfile, uploadAvatar, syncPics, setServer, on, label, subscribe: f => { N.subs.add(f); return () => N.subs.delete(f); } });
   D.net = N;
 })(window.D);

@@ -29,6 +29,10 @@ create table if not exists public.profiles (
 -- daily driving streak, reported by the user's app (consecutive days with a recorded drive; never speed)
 alter table public.profiles add column if not exists streak smallint not null default 0 check (streak between 0 and 3650);
 alter table public.profiles add column if not exists streak_on date;
+-- profile banner: a built-in preset ('preset:sunset') or a picture in the user's folder of the public avatars bucket
+alter table public.profiles add column if not exists banner_url text;
+alter table public.profiles drop constraint if exists profiles_banner_url_check;
+alter table public.profiles add constraint profiles_banner_url_check check (banner_url is null or (char_length(banner_url) <= 400 and banner_url ~ '^(preset:[a-z]{1,20}|https://[^\s"''<>]+)$'));
 alter table public.profiles enable row level security;
 drop policy if exists "profiles readable" on public.profiles;
 create policy "profiles readable" on public.profiles for select to authenticated using (true);
@@ -229,7 +233,7 @@ drop function if exists public.nearby(double precision, double precision, double
 create or replace function public.nearby(plat double precision, plon double precision, km double precision default 25)
 returns table (id uuid, handle text, name text, avatar_url text, car_vid text, car_label text, car_color text, verify_level smallint,
                lat double precision, lon double precision, hdg real, precise boolean, friend boolean, updated_at timestamptz,
-               spd real, started_at timestamptz, streak smallint)
+               spd real, started_at timestamptz, streak smallint, banner_url text)
 language sql stable security definer set search_path = public as $$
   with box as (select least(km, 40) / 111.0 as dlat, least(km, 40) / (111.0 * greatest(cos(radians(plat)), 0.2)) as dlon),
   exact as (
@@ -247,7 +251,7 @@ language sql stable security definer set search_path = public as $$
   ),
   allp as (select *, true as pr from exact union all select *, false from approx)
   select p.id, p.handle, p.name, p.avatar_url, p.car_vid, p.car_label, p.car_color, p.verify_level, a.lat, a.lon, a.hdg, a.pr, a.fr, a.updated_at,
-         a.spd, a.started_at, live_streak(p.streak, p.streak_on)
+         a.spd, a.started_at, live_streak(p.streak, p.streak_on), p.banner_url
   from allp a join profiles p on p.id = a.user_id
   where auth.uid() is not null
   limit 200
@@ -384,6 +388,9 @@ create policy "avatar upload own folder" on storage.objects for insert to authen
   with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 drop policy if exists "avatar update own folder" on storage.objects;
 create policy "avatar update own folder" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "avatar delete own folder" on storage.objects;
+create policy "avatar delete own folder" on storage.objects for delete to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 drop policy if exists "avatar read" on storage.objects;
 create policy "avatar read" on storage.objects for select to authenticated using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);

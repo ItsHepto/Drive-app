@@ -51,6 +51,9 @@
   const durTxt = d => { if (!d.started_at || !d.precise) return null; const m = Math.max(0, Math.round((Date.now() - Date.parse(d.started_at)) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
   const stk = n => n > 1 ? '<span class="fstk">' + D.ic('flame') + n + '</span>' : '';
 
+  // only our own storage bucket or a built-in preset is accepted as someone's banner
+  const okBanner = b => !!b && (/^preset:[a-z]+$/.test(b) || (D.net.on() && b.indexOf(D.net.cfg().url + '/storage/v1/object/public/avatars/') === 0));
+
   /* ---------------- map markers ---------------- */
   function avatarHtml(name, url) { return url ? '<img src="' + esc(url) + '" alt="" loading="lazy">' : '<i>' + esc((name || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()) + '</i>'; }
   function push() {
@@ -189,7 +192,7 @@
   /* ---------------- drivers ---------------- */
   function driverCard(d) {
     const ago = Math.max(0, Math.round((Date.now() - d.t) / 1000)), m = mode();
-    const s = D.sheet({ title: '', html: '<div class="dcard">' + D.ui.carImg({ vid: d.car_vid, credit: true }) +
+    const s = D.sheet({ title: '', html: '<div class="dcard">' + (okBanner(d.banner_url) ? D.ui.bannerHTML(d.banner_url) : D.ui.carImg({ vid: d.car_vid, credit: true })) +
       '<div class="who"><div class="av lg">' + avatarHtml(d.name, d.avatar_url) + '</div><div class="grow"><h2>' + esc(d.name || d.handle) + (d.demo ? ' <span class="badge demo">DEMO</span>' : '') + '</h2><div class="dim small">' + esc('@' + d.handle) + '</div></div></div>' +
       '<div class="dcar"><b>' + esc(d.car_label || 'Car not shared') + '</b>' + (d.verify_level >= 2 ? D.verify.badge(d.verify_level, { tap: true }) : '<span class="unv" data-vx="0" role="button">Unverified</span>') + '</div>' +
       '<div class="dim small" style="margin-top:8px">' + (d.precise ? D.ic('pin') + (d.friend ? 'Friend' : 'Convoy') + ' · exact position' : D.ic('pin') + 'Approximate position (within ~250 m)') + ' · updated ' + (ago < 60 ? ago + ' s ago' : Math.round(ago / 60) + ' min ago') + '</div>' +
@@ -225,7 +228,7 @@
       const pts = c.e.pts, j = Math.min(pts.length - 2, Math.floor(c.s * (pts.length - 1))), q = pts[j], q2 = pts[j + 1];
       const ll = D.demo.toLL(q[0], q[1]), ll2 = D.demo.toLL(q2[0], q2[1]);
       const hdg = c.dir > 0 ? D.geo.bearing(ll, ll2) : D.geo.bearing(ll2, ll);
-      return { id: 'demo-' + c.p.id, demo: true, handle: c.p.id + '.drives', name: c.p.name, car_vid: c.p.car, car_label: c.p.carName, verify_level: c.lvl, lat: ll.lat, lon: ll.lon, hdg, precise: c.friend, friend: c.friend, t: now - (i * 7000) % 40000, spd: c.friend && i === 0 ? 14 + 4 * Math.sin(now / 9000) : null, started_at: c.friend ? new Date(c.t0 || (c.t0 = now - (11 + i * 23) * 60000)).toISOString() : null, streak: [9, 4, 0, 2, 1, 13, 0][i % 7] };
+      return { id: 'demo-' + c.p.id, demo: true, handle: c.p.id + '.drives', name: c.p.name, car_vid: c.p.car, car_label: c.p.carName, verify_level: c.lvl, lat: ll.lat, lon: ll.lon, hdg, precise: c.friend, friend: c.friend, t: now - (i * 7000) % 40000, spd: c.friend && i === 0 ? 14 + 4 * Math.sin(now / 9000) : null, started_at: c.friend ? new Date(c.t0 || (c.t0 = now - (11 + i * 23) * 60000)).toISOString() : null, streak: [9, 4, 0, 2, 1, 13, 0][i % 7], banner_url: [null, 'preset:sunset', null, 'preset:ocean', null, null, 'preset:green'][i % 7] };
     }).filter(d => !(SS().blocked || []).includes(d.id));
     L.reports = L.demoReports;
   }

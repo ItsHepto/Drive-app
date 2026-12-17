@@ -11,7 +11,7 @@ DRIVE's live features need a small database. Supabase's free plan is enough. Eve
 1. Open `server/schema.sql` in the DRIVE repo on GitHub → tap **Raw** → long-press → **Select All** → **Copy**.
 2. In Supabase: **SQL Editor** → **New query** → paste → **Run**. It should say "Success. No rows returned".
    Already set up an earlier version? Run the whole file again: it's safe to re-run and upgrades in place.
-   **Update (live speed, drive time, streaks):** if your project was set up before this, run the whole file again once.
+   **Update (live speed, drive time, streaks, profile banners):** if your project was set up before this, run the whole file again once.
 
 ## 3. Allow sign-in without email
 **Authentication** → **Sign In / Providers** → turn on **Allow anonymous sign-ins** → **Save**.

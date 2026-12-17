@@ -98,7 +98,7 @@
   function render() {
     const S = D.S, el = D.$('#scr-profile'), car = D.st.car(), tt = D.st.totals(), X = D.ach.stats();
     const pr = S.profile, now = new Date();
-    let h = '<div class="pp-hero">' + (car ? D.ui.carImg({ car, eager: true }) : '<div class="ph-img art"></div>') + '</div>';
+    let h = '<div class="pp-hero' + (pr.banner ? ' bn' : '') + '">' + D.ui.bannerHTML(pr.banner, car) + '</div>';
     h += '<div class="pp-id">' + D.ui.avatar(pr.name || 'Driver', pr.photo, 'lg') + '<div class="grow"><h1>' + esc(pr.name || 'Your passport') + (car && D.verify.level(car) ? ' ' + D.verify.badge(D.verify.level(car), { icon: true }) : '') + '</h1><div class="dim small">' + esc([pr.handle ? '@' + pr.handle : null, car ? 'Drives ' + (/^[aeiou]/i.test(D.st.carName(car, true)) ? 'an ' : 'a ') + D.st.carName(car, true) : null].filter(Boolean).join(' · ')) + '</div></div><button class="ibtn" id="ppEdit" aria-label="Edit profile">' + D.ic('edit') + '</button></div>';
     h += '<div class="' + W + '">' + (S.demo ? '<div style="margin-top:14px"><span class="demo-flag">DEMO PROFILE</span></div>' : '') + (pr.bio ? '<p class="dim" style="margin:14px 0 0">' + esc(pr.bio) + '</p>' : '');
     h += D.ui.streakCard(D.ach.streak());
@@ -130,11 +130,43 @@
     D.ui.shareCard({ kick: now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase(), title: 'My month of driving', sub: car ? D.st.carName(car) : '', car, poly: longest ? D.geo.encode(shareLine(longest)) : null, badge: D.S.demo ? 'DEMO DATA' : null, badgeCol: '#ffb340', stats: [[D.fmt.dist(P.tt.dist), D.fmt.du() + ' driven'], [P.L.length, 'drives'], [D.fmt.dist(P.tt.newDist), 'new ' + D.fmt.du()]], foot: 'Recorded with DRIVE using phone GPS.' });
   }
   function editProfile() {
-    const S = D.S, p = S.profile; let photo = p.photo;
-    const s = D.sheet({ title: 'Edit profile', full: true, html: '<div style="display:grid;justify-items:center;margin-bottom:16px" id="epAv">' + D.ui.avatar(p.name || 'D', photo, 'lg') + '<button class="lnk" id="epPh" style="margin-top:8px;color:var(--acc);font-weight:600">Change photo</button></div><div class="field"><label>Name</label><input class="inp" id="epN" value="' + esc(p.name) + '"></div><div class="field"><label>Username</label><input class="inp" id="epH" value="' + esc(p.handle) + '" autocapitalize="none" autocorrect="off"></div><div class="field"><label>About</label><input class="inp" id="epB" value="' + esc(p.bio) + '" maxlength="140"></div><div class="field"><label>Favorite brand</label><select class="inp" id="epF"><option value="">—</option>' + D.MAKES.map(m => '<option' + (m === p.favBrand ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select></div><button class="btn block" id="epGo">Save</button>' });
+    const S = D.S, p = S.profile, car = D.st.car(); let photo = p.photo, banner = p.banner || null;
+    const s = D.sheet({ title: 'Edit profile', full: true, html: '<div class="epv" id="epV"></div>' +
+      '<div class="field"><label>Name</label><input class="inp" id="epN" value="' + esc(p.name) + '"></div><div class="field"><label>Username</label><input class="inp" id="epH" value="' + esc(p.handle) + '" autocapitalize="none" autocorrect="off"></div><div class="field"><label>About</label><input class="inp" id="epB" value="' + esc(p.bio) + '" maxlength="140"></div><div class="field"><label>Favorite brand</label><select class="inp" id="epF"><option value="">—</option>' + D.MAKES.map(m => '<option' + (m === p.favBrand ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select></div>' +
+      '<p class="tiny dim3" style="margin:-4px 2px 16px">If you join the live map, your photo and banner are visible to other DRIVE drivers. Don\'t use photos of other people without their OK.</p><button class="btn block" id="epGo">Save</button>' });
     const g = x => s.body.querySelector(x);
-    g('#epPh').onclick = () => D.ui.pickImage(500, u => { photo = u; g('#epAv').firstElementChild.outerHTML = D.ui.avatar(p.name, u, 'lg'); });
-    g('#epGo').onclick = () => { p.name = g('#epN').value.trim(); p.handle = g('#epH').value.trim().replace(/^@/, '').replace(/[^\w.]/g, '').toLowerCase(); p.bio = g('#epB').value.trim(); p.favBrand = g('#epF').value || null; const newPh = photo !== p.photo; p.photo = photo; D.save(); s.close(); render(); if (D.net.on()) (newPh && photo ? D.net.uploadAvatar(photo) : D.net.syncProfile()).catch(e => D.toast(esc(e.message), 'warn')); };
+    const paint = () => {
+      g('#epV').innerHTML = D.ui.bannerHTML(banner, car) + D.ui.avatar(g('#epN') ? g('#epN').value || p.name || 'D' : p.name || 'D', photo, 'lg') +
+        '<button class="ebn" id="epBn">' + D.ic('camera') + 'Banner</button><button class="eav" id="epPh" aria-label="Change profile picture">' + D.ic('camera') + '</button>';
+      g('#epBn').onclick = bannerSheet; g('#epPh').onclick = photoSheet; g('#epV .av').onclick = photoSheet;
+    };
+    function photoSheet() {
+      const choose = () => D.ui.cropImage({ aspect: 1, round: true, out: [512, 512], title: 'Profile picture' }, u => { photo = u; paint(); });
+      if (!photo) return choose();
+      const o = D.sheet({ title: 'Profile picture', html: '<div class="list"><button class="li" id="ppC"><div class="lic">' + D.ic('camera') + '</div><div class="grow"><div class="t">Choose a new photo</div></div></button><button class="li" id="ppR"><div class="lic" style="color:var(--red)">' + D.ic('trash') + '</div><div class="grow"><div class="t" style="color:var(--red)">Remove photo</div></div></button></div>' });
+      o.body.querySelector('#ppC').onclick = () => { o.close(); choose(); };
+      o.body.querySelector('#ppR').onclick = () => { photo = null; o.close(); paint(); };
+    }
+    function bannerSheet() {
+      const cur = banner || 'car', opt = (id, sw, label) => '<button data-b="' + id + '" class="' + (cur === id ? 'on' : '') + '"><span class="sw">' + sw + '</span>' + label + '</button>';
+      const o = D.sheet({ title: 'Banner', html: '<p class="dim small" style="margin:0">Shown at the top of your profile and on your card on the live map.</p><div class="bnopts">' +
+        opt('upload', D.ic('camera'), 'Your photo') + (banner && /^data:|^https:/.test(banner) ? opt(banner, '<img src="' + esc(banner) + '" alt="" style="width:100%;height:100%;object-fit:cover">', 'Current') : '') +
+        opt('car', car ? D.ui.carImg({ car }).replace('class="ph-img', 'style="position:absolute;inset:0" class="ph-img') : D.ic('car'), 'My car') +
+        Object.keys(D.ui.BANNERS).map(k => opt('preset:' + k, '<span class="ph-img bnr g-' + k + '" style="position:absolute;inset:0"><i class="bnl"></i></span>', D.ui.BANNERS[k])).join('') + '</div>' });
+      o.body.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
+        const v = b.dataset.b; o.close();
+        if (v === 'upload') return D.ui.cropImage({ aspect: 16 / 10, out: [1120, 700], q: .82, title: 'Banner' }, u => { banner = u; paint(); });
+        banner = v === 'car' ? null : v; paint();
+      });
+    }
+    paint();
+    g('#epGo').onclick = () => {
+      p.name = g('#epN').value.trim(); p.handle = g('#epH').value.trim().replace(/^@/, '').replace(/[^\w.]/g, '').toLowerCase(); p.bio = g('#epB').value.trim(); p.favBrand = g('#epF').value || null;
+      const ch = { photo: photo !== p.photo, banner: banner !== (p.banner || null) }; p.photo = photo; p.banner = banner;
+      D.save();
+      s.close(); render();
+      if (D.net.on()) D.net.syncPics(ch).catch(e => D.toast(esc(e.message), 'warn'));
+    };
   }
 
   /* ================= settings & co ================= */

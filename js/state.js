@@ -5,7 +5,7 @@
   function fresh() {
     return {
       v: VER, created: Date.now(), onboarded: false,
-      profile: { name: '', handle: '', photo: null, bio: '', favBrand: null, home: '' },
+      profile: { name: '', handle: '', photo: null, banner: null, bio: '', favBrand: null, home: '' },
       settings: { units: 'imperial', powerU: 'auto', torqueU: 'auto', weightU: 'auto', econU: 'auto', theme: 'dark', mapStyle: 'auto', cockpit: 'graphite', autoPause: true, wakeLock: true, geocode: false, analytics: false, haptics: true, sound: true, rollout: false },
       privacy: { privateProfile: true, hidePlate: true, homeZone: { on: true, r: 400, lat: null, lon: null }, shareRoutes: false, convoyShare: false },
       social: { showDrivers: true, showReports: true, sharePublic: false, shareFriends: true, shareSpeed: false, anonReports: false, alerts: true, blocked: [] }, net: { joined: false }, reportsLocal: [],
