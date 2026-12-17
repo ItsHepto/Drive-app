@@ -18,7 +18,7 @@
     const g = o.gen;
     if (g && g.photo) return photoHTML(g.photo, o.cls, g.label, /\bwide\b/.test(o.cls || ''), D.vds.famLook(o.famId, g));
     // only large images may look the model up on Wikipedia live; list thumbnails use the bundled data (keeps typing cheap)
-    return '<div class="ph-img art ' + (o.cls || '') + '" data-hydf="' + esc([o.famId, o.year || '', g ? g.slug : ''].join('|')) + '"' + (/\bwide\b/.test(o.cls || '') ? ' data-live="1"' : '') + '>' + (() => { const L = D.vds.famLook(o.famId, g); return D.ui.silHTML(o.body || L.body, L.name, '#8a8d92'); })() + '</div>';
+    return '<div class="ph-img art ' + (o.cls || '') + '" data-hydf="' + esc([o.famId, o.year || '', g ? g.slug : ''].join('|')) + '"' + (/\bwide\b/.test(o.cls || '') ? ' data-live="1"' : '') + '>' + (() => { const L = D.vds.famLook(o.famId, g); return D.ui.silHTML(o.body || L.body, L.name); })() + '</div>';
   }
   function photoHTML(p, cls, genLabel, credit, look) {
     return '<div class="ph-img rep ' + (cls || '') + '"' + (look ? ' data-body="' + esc(look.body || '') + '" data-name="' + esc(look.name || '') + '"' : '') + '><img src="' + esc(p.t960 || p.src) + '"' + (p.t500 ? ' srcset="' + esc(p.t500) + ' 500w, ' + esc(p.t960) + ' 960w" sizes="(max-width: 600px) 100vw, 600px"' : '') + ' alt="' + esc(genLabel ? D.genName(genLabel) : 'Vehicle') + '" loading="lazy" decoding="async" onerror="D.ui.imgFail(this)">' + (credit ? '<div class="cr">' + esc('Representative' + (genLabel ? ' · ' + D.genName(genLabel) + '' : '') + ' · ' + (p.author ? p.author + ' · ' : '') + p.license) + '</div>' : '') + '</div>';
@@ -67,53 +67,59 @@
 
   /* ---------- entry page ---------- */
   const STEP_L = ['Find your car', 'Pick your version', 'Check and add'];
-  const steps = n => '<div class="steps" aria-label="Step ' + n + ' of 3">' + [1, 2, 3].map(i => '<i class="' + (i <= n ? 'on' : '') + '"></i>').join('') + '<span>Step ' + n + ' of 3 · ' + STEP_L[n - 1] + '</span></div>';
+  const steps = n => '<div class="steps" aria-label="Step ' + n + ' of 3">' + [1, 2, 3].map(i => '<i class="' + (i <= n ? 'on' : '') + '"></i>').join('') + '<span>' + STEP_L[n - 1] + '</span></div>';
+  // display order for the make grid: roughly how common each make is on US roads (a UI ordering, not a ranking)
+  const POP = ['toyota', 'ford', 'chevrolet', 'honda', 'tesla', 'nissan', 'hyundai', 'kia', 'jeep', 'subaru', 'bmw', 'mercedes-benz', 'lexus', 'mazda', 'volkswagen', 'ram', 'gmc', 'audi', 'dodge', 'porsche', 'acura', 'cadillac', 'volvo', 'mini', 'mitsubishi', 'infiniti', 'genesis', 'lincoln', 'buick', 'chrysler', 'land-rover', 'jaguar', 'alfa-romeo', 'maserati', 'rivian', 'lucid', 'polestar', 'ferrari', 'lamborghini', 'mclaren', 'bentley', 'rolls-royce', 'aston-martin', 'bugatti', 'koenigsegg', 'rimac', 'mercedes-amg'];
+  const SHORT = { 'mercedes-benz': 'Mercedes', 'mercedes-amg': 'AMG', 'land-rover': 'Land Rover', 'alfa-romeo': 'Alfa Romeo' };
+  const popRank = id => { const i = POP.indexOf(id); return i < 0 ? 999 : i; };
+  function popularMakes(I, n) {
+    const F = favs();
+    const L = I.makes.slice().sort((a, b) => (F.includes(b.id) - F.includes(a.id)) || popRank(a.id) - popRank(b.id) || b.n - a.n || a.name.localeCompare(b.name));
+    return n ? L.slice(0, n) : L;
+  }
   function open() {
     D.vds.index();
     const pg = D.ui.push({ title: 'Add a vehicle', render: api => {
-      let h = '<div class="' + W + ' addw">' + steps(1);
-      h += '<h2 class="addh">Which car do you drive?</h2>';
-      h += '<div class="search big" style="margin:4px 0 6px"><span>' + D.ic('search') + '</span><input class="inp" id="aQ" placeholder="Year, make and model" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button class="ibtn sm" id="aQx" aria-label="Clear" hidden>' + D.ic('close') + '</button></div>';
-      h += '<p class="tiny dim3" id="aHint" style="margin:0 2px">For example <i>2013 Audi S4</i>, <i>Civic 2018</i> or <i>F-150</i>. Then tap your car in the list.</p>';
-      h += '<div id="aRes"></div>';
-      h += '</div>';
+      let h = '<div class="' + W + ' addw">';
+      h += '<h2 class="addh xl">Find your car</h2>';
+      h += '<div class="search big" style="margin:0"><span>' + D.ic('search') + '</span><input class="inp" id="aQ" placeholder="Year, make or model" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button class="ibtn sm" id="aQx" aria-label="Clear" hidden>' + D.ic('close') + '</button></div>';
+      h += '<button class="vinline" id="aVin">' + D.ic('camera') + '<span class="grow">Scan or enter VIN</span><em>Optional</em>' + D.ic('chev', 'chev') + '</button>';
+      h += '<div id="aRes"></div></div>';
       api.body.innerHTML = h;
       const $ = s => api.body.querySelector(s), q = $('#aQ'), out = $('#aRes');
+      $('#aVin').onclick = () => vinFlow();
       let tm = 0, seq = 0;
       const idle = () => {
-        const R = recent(), F = favs();
-        $('#aHint').hidden = false;
+        const R = recent();
+        $('#aVin').hidden = false;
         let x = '';
-        if (R.length) x += '<div class="kick" style="margin:20px 0 8px">Recent searches</div><div class="chips">' + R.slice(0, 4).map(r => '<button class="chip" data-rq="' + esc(r) + '">' + esc(r) + '</button>').join('') + '</div>';
-        x += '<div class="kick" style="margin:24px 0 8px">Or start with the manufacturer</div><div class="addmk" id="aMk">' + Array.from({ length: 9 }, () => '<span class="sk"></span>').join('') + '</div>';
-        x += '<button class="lnk" id="aBrowse" style="margin:10px 2px 0">See all manufacturers</button>';
-        x += '<div class="sep" style="margin:24px 0 4px"></div>';
-        x += '<button class="addrow" id="aVin">' + D.verify.seal() + '<span class="grow"><b>Have your VIN?</b><small>Look your car up from it instead</small></span>' + D.ic('chev', 'chev') + '</button>';
-        x += '<p style="text-align:center;margin:18px 0 30px"><button class="lnk" id="aMan">Can\'t find your car? Enter it yourself</button></p>';
+        if (R.length) x += '<div class="addsec">Recent</div><div class="chips">' + R.slice(0, 4).map(r => '<button class="chip" data-rq="' + esc(r) + '">' + esc(r) + '</button>').join('') + '</div>';
+        x += '<div class="addsec">Popular</div><div class="addmk" id="aMk">' + Array.from({ length: 12 }, () => '<span class="mkt sk"><i></i><b></b></span>').join('') + '</div>';
+        x += '<button class="allmk" id="aBrowse">' + D.ic('grid') + '<span class="grow">View all manufacturers</span>' + D.ic('chev', 'chev') + '</button>';
+        x += '<p class="addfoot"><button class="lnk" id="aMan">Enter your car manually</button></p>';
         out.innerHTML = x;
         D.vds.index().then(I => {
           if (!out.isConnected || q.value.trim()) return;
-          const top = F.map(id => I.makeById[id]).filter(Boolean).concat(I.makes.slice().sort((a, b) => b.n - a.n).filter(m => !F.includes(m.id))).slice(0, 9);
-          const mk = out.querySelector('#aMk'); if (mk) mk.innerHTML = top.map(m => '<button class="' + (F.includes(m.id) ? 'fav' : '') + '" data-mk="' + m.id + '">' + esc(m.name) + '</button>').join('');
+          const F = favs(), mk = out.querySelector('#aMk');
+          if (mk) mk.innerHTML = popularMakes(I, 12).map(m => '<button class="mkt' + (F.includes(m.id) ? ' fav' : '') + '" data-mk="' + m.id + '">' + D.ui.logo(m.id, m.name) + '<b>' + esc(SHORT[m.id] || m.name) + '</b></button>').join('');
           out.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => makePage(b.dataset.mk));
-          if (I.error) out.insertAdjacentHTML('afterbegin', '<div class="note warn" style="margin-top:14px">' + D.ic('warn') + '<span>' + esc(I.error) + ' You can still add a car by VIN or by entering it yourself.</span></div>');
+          if (I.error) out.insertAdjacentHTML('afterbegin', '<div class="note warn" style="margin-top:14px">' + D.ic('warn') + '<span>' + esc(I.error) + '</span></div>');
         });
         out.querySelectorAll('[data-rq]').forEach(b => b.onclick = () => { q.value = b.dataset.rq; run(); });
         out.querySelector('#aBrowse').onclick = () => browse();
-        out.querySelector('#aVin').onclick = () => vinFlow();
         out.querySelector('#aMan').onclick = () => manual({});
       };
       const run = async () => {
         const v = q.value.trim(); $('#aQx').hidden = !v; const my = ++seq;
         if (!v) { idle(); return; }
-        $('#aHint').hidden = true;
-        if (!out.querySelector('.skrow') && !out.querySelector('.res')) out.innerHTML = '<div style="margin-top:12px">' + skel(4) + '</div>';
+        $('#aVin').hidden = true;
+        if (!out.querySelector('.skrow') && !out.querySelector('.res')) out.innerHTML = '<div style="margin-top:14px">' + skel(4) + '</div>';
         const R = await D.vds.search(v, { limit: 24 }); if (my !== seq) return;
         const P = D.vds.parseQ(v);
-        let x = '<div style="margin-top:12px"></div>';
-        if (!R.length) x += '<div class="empty sm"><b>No match for “' + esc(v) + '”</b><span>Check the spelling or try just the model name. The catalog covers US-market cars from 1984 on most completely.</span></div>';
-        else x += '<div class="kick" style="margin:0 2px 4px">Tap your car</div>' + R.map((r, i) => resRow(r, i, P)).join('');
-        x += '<p style="text-align:center;margin:16px 0 30px"><button class="lnk" id="aMan2">Not listed? Enter it yourself</button></p>';
+        let x = '<div style="height:14px"></div>';
+        if (!R.length) x += '<div class="empty sm"><b>No match for “' + esc(v) + '”</b><span>Try just the model name.</span></div>';
+        else x += resBest(R[0], P) + (R.length > 1 ? '<div class="reslist">' + R.slice(1).map((r, i) => resRow(r, i + 1, P)).join('') + '</div>' : '');
+        x += '<p class="addfoot"><button class="lnk" id="aMan2">Not listed? Enter it manually</button></p>';
         out.innerHTML = x;
         out.querySelectorAll('[data-ri]').forEach(b => b.onclick = () => { rememberQ(v); openResult(R[+b.dataset.ri]); });
         out.querySelector('#aMan2').onclick = () => manual(guessFromQuery(P, R[0]));
@@ -127,15 +133,19 @@
   }
   function rememberQ(v) { const R = recent(); const i = R.indexOf(v); if (i >= 0) R.splice(i, 1); R.unshift(v); R.length = Math.min(R.length, 8); D.save(); }
   function guessFromQuery(P, r) { return r ? { make: r.fam.make, model: r.fam.name, year: P.year } : { year: P.year, model: P.toks.join(' ') }; }
-  function resRow(r, i, P) {
+  function resTitle(r) { const f = r.fam, g = r.gen; return (r.year ? r.year + ' ' : '') + f.make + ' ' + f.name + (g && (r.type === 'gen' || r.type === 'engine') ? ' ' + g.label : ''); }
+  function resSub(r, P) {
     const f = r.fam, g = r.gen;
-    const title = (r.year ? r.year + ' ' : '') + f.make + ' ' + f.name + (g && (r.type === 'gen' || r.type === 'engine') ? ' ' + g.label : '');
-    let sub;
-    if (r.type === 'engine') sub = 'Engine ' + esc((g.engineCodes || []).find(e => D.vds.compact(e).startsWith(D.vds.compact(P.toks.find(t => t.length >= 3) || ''))) || '') + ' · ' + yrsTxt(g) + ' · per Wikipedia';
-    else if (g) sub = (r.facelift ? 'Facelift of the ' + esc(g.label) + ' · ' : '') + yrsTxt(g) + (g.yearsBasis ? ' (' + g.yearsBasis + ')' : '');
-    else if (r.year) sub = f.cls ? esc(f.cls) : 'Model year ' + r.year;
-    else sub = rangeTxt(f) + ' · ' + f.years.length + ' model years';
-    return '<button class="res vpick" data-ri="' + i + '">' + catImg({ famId: f.id, year: r.year, gen: g, cls: 'thumb' }) + '<div class="grow"><div class="rt">' + esc(title) + '</div><div class="small dim">' + sub + '</div></div>' + D.ic('chev', 'chev') + '</button>';
+    if (r.type === 'engine') return 'Engine ' + esc((g.engineCodes || []).find(e => D.vds.compact(e).startsWith(D.vds.compact(P.toks.find(t => t.length >= 3) || ''))) || '') + ' · ' + yrsTxt(g);
+    if (g) return (r.facelift ? 'Facelift of the ' + esc(g.label) + ' · ' : esc(D.genName(g.label)) + ' · ') + yrsTxt(g);
+    if (r.year) return f.cls ? esc(f.cls) : 'Model year ' + r.year;
+    return rangeTxt(f);
+  }
+  function resRow(r, i, P) {
+    return '<button class="res vpick" data-ri="' + i + '">' + catImg({ famId: r.fam.id, year: r.year, gen: r.gen, cls: 'thumb' }) + '<div class="grow"><div class="rt">' + esc(resTitle(r)) + '</div><div class="rs">' + resSub(r, P) + '</div></div>' + D.ic('chev', 'chev') + '</button>';
+  }
+  function resBest(r, P) {
+    return '<button class="res best" data-ri="0">' + catImg({ famId: r.fam.id, year: r.year, gen: r.gen, cls: 'wide' }) + '<div class="bt"><div class="grow"><div class="rt">' + esc(resTitle(r)) + '</div><div class="rs">' + resSub(r, P) + '</div></div>' + D.ic('chev', 'chev') + '</div></button>';
   }
   function openResult(r) {
     const f = r.fam;
@@ -178,34 +188,45 @@
       const i = s.indexOf('('), main = (i > 0 ? s.slice(0, i) : s).trim(), sub = i > 0 ? s.slice(i + 1).replace(/\)\s*$/, '').trim() : '';
       const k = D.vds.compact(main + sub); if (seen.has(k)) return; seen.add(k);
       let f = fuel; if (!f && withFuel) { const m = FUEL_H.find(([re]) => re.test(s)); if (m) f = m[1]; }
-      out.push({ main, sub, fuel: f, full: s });
+      const hint = sub.split(/[;,]/).map(x => x.trim()).filter(x => / /.test(x) || /[a-z]/.test(x)).join(' · ');
+      out.push({ main, sub, hint, fuel: f, full: s });
     });
     return out.slice(0, 16);
   }
   const dispOf = s => { const m = /(\d\.\d)\s*L\b/i.exec(s || ''); return m ? +m[1] : null; };
   function genFacts(g) {
     const one = (v, n) => (v || []).slice(0, n || 2).map(x => String(x).replace(/[,;]\s*$/, '')).join(' · ');
-    return [['Years', yrsTxt(g) + (g.yearsBasis ? ' (' + g.yearsBasis + ')' : '')], ['Body styles', one(g.body, 3)], ['Layout', one(g.layout, 2)], ['Length', one(g.length, 1)], ['Curb weight', one(g.weight, 2)], ['Built in', one(g.assembly, 2)]].filter(r => r[1]);
+    return [['Years', yrsTxt(g) + (g.yearsBasis ? ' (' + g.yearsBasis + ')' : '')], ['Body styles', one(g.body, 3)], ['Layout', one(g.layout, 2)], ['Length', one(g.length, 1)], ['Curb weight', one(g.weight, 2)], ['Built in', one((g.assembly || []).map(x => String(x).replace(/\s*\([^)]*\)/g, '')), 2)]].filter(r => r[1]);
   }
   async function chooseConfig(famId, year, opt) {
     opt = opt || {};
     const I = await D.vds.index(), f = I.famById[famId]; if (!f) return manual({});
+    const dataP = Promise.all([D.vds.configs(famId, year), D.vds.genFor(famId, year).catch(() => ({ hit: [] }))]).then(x => ({ x }), e => ({ e }));
+    const quick = await Promise.race([dataP, new Promise(r => setTimeout(() => r(null), 900))]);
+    if (quick && quick.x && !opt.vin) {
+      const [L0, G0] = quick.x, h0 = G0 && G0.hit || [];
+      const g0 = opt.gen && h0.some(g => g.slug === opt.gen.slug) ? opt.gen : h0.length === 1 ? h0[0] : null;
+      const nothing = !L0.length && !D.vds.refsFor(f, year).length && h0.length <= 1 && !(g0 && (wikiOpts(g0.engine, true).length || wikiOpts(g0.transmission).length));
+      if (nothing) return confirmCar({ src: 'user', make: f.make, makeId: f.makeId, famId, famName: f.name, model: f.name, year, cfg: null, gen: g0 ? genSnap(g0, G0.all) : null, genPick: 'auto' });
+    }
     const page = D.ui.push({ title: year + ' ' + f.make + ' ' + f.name, render: api => {
       api.body.innerHTML = '<div class="cfhero" style="margin:0">' + catImg({ famId, year, gen: opt.gen, cls: 'wide' }) + '</div><div class="' + W + '">' + steps(2) + '<h2 class="addh">' + esc(year + ' ' + f.make + ' ' + f.name) + '</h2>' + skel(3) + '</div>';
       load(api);
     } });
     async function load(api) {
       let L = [], G = null, err = null;
-      try { [L, G] = await Promise.all([D.vds.configs(famId, year), D.vds.genFor(famId, year).catch(() => ({ hit: [] }))]); } catch (e) { err = e; }
+      const dr = await dataP; if (dr.e) err = dr.e; else [L, G] = dr.x;
       if (!api.body.isConnected) return;
       const hits = G && G.hit || [];
       let gsel = opt.gen && hits.some(g => g.slug === opt.gen.slug) ? opt.gen : hits.length === 1 ? hits[0] : null;
       const vin = opt.vin || null;
-      let pickE = -1, pickT = -1;
+      let pickE = -1, pickT = -1, auto = true;
       const draw = () => {
         const R = D.vds.refsFor(f, year);
         const E = gsel && !L.length ? wikiOpts(gsel.engine, true) : [], T = gsel && !L.length ? wikiOpts(gsel.transmission) : [];
         const wiki = E.length || T.length;
+        if (auto) { if (E.length === 1) pickE = 0; if (T.length === 1) pickT = 0; auto = false; }
+        const multiFuel = new Set(E.map(o => o.fuel).filter(Boolean)).size > 1;
         let h = '<div class="cfhero" style="margin:0">' + catImg({ famId, year, gen: gsel, cls: 'wide' }) + '</div><div class="' + W + '">' + steps(2);
         h += '<div class="kick" style="margin:2px 0 2px">' + esc(f.make.toUpperCase()) + '</div><h2 class="addh" style="margin:0 0 6px">' + esc(year + ' ' + f.name) + '</h2>';
         if (hits.length > 1) h += '<p class="small" style="margin:0 0 8px">' + year + ' spans more than one generation. <b>Which is yours?</b></p><div class="seg" id="cfG" style="margin-bottom:14px">' + hits.map(g => '<button data-g="' + esc(g.slug) + '" class="' + (gsel && gsel.slug === g.slug ? 'on' : '') + '">' + esc(g.label) + ' <small>' + yrsTxt(g) + '</small></button>').join('') + '</div>';
@@ -213,34 +234,31 @@
         if (vin) h += '<div class="note" style="margin-bottom:12px">' + D.verify.seal() + '<span>Your VIN decodes as a ' + esc([vin.dec.year, vin.dec.make, vin.dec.model, vin.dec.trim].filter(Boolean).join(' ')) + '.' + (L.length ? vin.compat.length ? ' Versions that match it are marked.' : ' None of these match its engine or drive exactly; choose the closest.' : '') + '</span></div>';
         // 1. EPA configurations (exact engine/transmission/drive combinations)
         if (L.length) {
-          h += '<h3 class="addq">Which one is yours?</h3><div class="list">';
+          h += '<h3 class="addq">Which one is yours? <span class="src-l src-epa">EPA</span></h3><div class="list">';
           const ord = L.map((c, i) => ({ c, i, ok: vin ? vin.compat.includes(c.k) : null })).sort((a, b) => (b.ok === true) - (a.ok === true));
           h += ord.map(({ c, i, ok }) => {
             const t = D.vds.transOf(c.t), mpg = c.mpg && c.mpg[2] ? c.mpg[0] + '/' + c.mpg[1] + ' ' + (c.mpge ? 'MPGe' : 'mpg') : '';
             return '<button class="cfrow' + (ok === false ? ' dimmed' : '') + '" data-ci="' + i + '"><div class="grow"><div class="ct">' + esc(c.m) + (ok ? ' <span class="vtag">Matches VIN</span>' : '') + '</div><div class="cs">' + esc([D.vds.engineText(c), t && t.text, D.vds.driveOf(c.dr)].filter(Boolean).join(' · ')) + '</div><div class="cm">' + esc([mpg, c.evr ? c.evr + ' mi range' : '', c.vc].filter(Boolean).join(' · ')) + '</div></div>' + D.ic('chev', 'chev') + '</button>';
-          }).join('') + '</div><p class="tiny dim3" style="margin:8px 2px 0">From the EPA fuel economy database (US market). You can add your trim name on the next screen.</p>';
+          }).join('') + '</div>';
         }
         // 2. DRIVE reference sheets (one published version each)
         if (R.length && !L.length) {
-          h += '<h3 class="addq">' + (wiki ? 'Is it one of these?' : 'Which one is yours?') + '</h3><div class="list">' + R.map(r => '<button class="cfrow" data-ref="' + esc(r.id) + '"><div class="grow"><div class="ct">' + esc(r.model + (r.trim && r.trim !== 'Base' ? ' ' + r.trim : '')) + '</div><div class="cs">' + esc([r.engine, r.trans, r.drive].filter(Boolean).join(' · ')) + '</div><div class="cm">' + esc((r.gen ? r.gen + ' · ' : '') + 'Full spec sheet · power, weight, 0–60') + '</div></div>' + D.ic('chev', 'chev') + '</button>').join('') + '</div>';
+          h += '<h3 class="addq">' + (wiki ? 'Is it one of these?' : 'Which one is yours?') + ' <span class="src-l src-ref">Spec sheet</span></h3><div class="list">' + R.map(r => '<button class="cfrow" data-ref="' + esc(r.id) + '"><div class="grow"><div class="ct">' + esc(r.model + (r.trim && r.trim !== 'Base' ? ' ' + r.trim : '')) + '</div><div class="cs">' + esc([r.engine, r.trans, r.drive].filter(Boolean).join(' · ')) + '</div><div class="cm">' + esc(r.gen || '') + '</div></div>' + D.ic('chev', 'chev') + '</button>').join('') + '</div>';
         }
         // 3. Wikipedia engine + gearbox lists for the generation
         if (wiki) {
           const dd = vin && vin.dec && vin.dec.disp;
-          h += '<h3 class="addq">' + (R.length ? 'Otherwise, which engine?' : 'Which engine does it have?') + '</h3>';
-          h += '<p class="tiny dim3" style="margin:-4px 2px 8px">Engines offered in the ' + esc(D.genName(gsel.label)) + ', listed on Wikipedia. Not sure? Skip it.</p>';
-          h += '<div class="wopts" id="cfE">' + E.map((o, i) => { const vm = dd && dispOf(o.main) && Math.abs(dispOf(o.main) - dd) < 0.11; return '<button class="wopt' + (pickE === i ? ' on' : '') + '" data-e="' + i + '"><i></i><div class="grow"><b>' + esc(o.main) + (vm ? ' <span class="vtag">VIN size</span>' : '') + '</b>' + (o.sub || o.fuel ? '<small>' + esc([o.fuel, o.sub].filter(Boolean).join(' · ')) + '</small>' : '') + '</div></button>'; }).join('') + '</div>';
-          if (T.length) h += '<h3 class="addq" style="margin-top:18px">And the gearbox?</h3><div class="wopts" id="cfT">' + T.map((o, i) => '<button class="wopt' + (pickT === i ? ' on' : '') + '" data-t="' + i + '"><i></i><div class="grow"><b>' + esc(o.main) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</div></button>').join('') + '</div>';
+          h += '<h3 class="addq">' + (R.length ? 'Otherwise, which engine?' : 'Which engine?') + ' <span class="src-l src-wiki">Wikipedia</span></h3>';
+          h += '<div class="wopts" id="cfE">' + E.map((o, i) => { const vm = dd && dispOf(o.main) && Math.abs(dispOf(o.main) - dd) < 0.11; return '<button class="wopt' + (pickE === i ? ' on' : '') + '" data-e="' + i + '"><i></i><div class="grow"><b>' + esc(o.main) + (vm ? ' <span class="vtag">VIN size</span>' : '') + '</b>' + (o.hint || (multiFuel && o.fuel) ? '<small>' + esc([multiFuel ? o.fuel : '', o.hint].filter(Boolean).join(' · ')) + '</small>' : '') + '</div></button>'; }).join('') + '</div>';
+          if (T.length) h += '<h3 class="addq" style="margin-top:22px">Gearbox</h3><div class="wopts" id="cfT">' + T.map((o, i) => '<button class="wopt' + (pickT === i ? ' on' : '') + '" data-t="' + i + '"><i></i><div class="grow"><b>' + esc(o.main) + '</b>' + (o.hint ? '<small>' + esc(o.hint) + '</small>' : '') + '</div></button>').join('') + '</div>';
         } else if (!L.length && !R.length) {
           h += '<div class="empty sm"><b>' + (hits.length > 1 && !gsel ? 'Choose the generation above' : 'No version list for this model yet') + '</b><span>' + (hits.length > 1 && !gsel ? 'Then pick the engine and gearbox.' : 'You can still add it and enter the engine yourself on the next screen.') + '</span></div>';
         }
         if (err) h += '<div class="note warn">' + D.ic('warn') + '<span>Couldn\'t load versions (' + esc(err.message || 'offline') + ').</span></div>';
-        // generation facts: real specifics while the exact version is unknown
-        if (gsel) { const F = genFacts(gsel); if (F.length > 1) h += '<h3 class="addq" style="margin-top:22px">About the ' + esc(gsel.label) + '</h3><div class="list facts">' + F.map(r => '<div class="li"><div class="dim">' + r[0] + '</div><div class="v">' + esc(r[1]) + '</div></div>').join('') + '</div><p class="tiny dim3" style="margin:6px 2px 0">Wikipedia · applies to the generation as a whole</p>'; }
         h += '<p style="text-align:center;margin:20px 0 ' + (wiki || (!L.length && !R.length) ? '96px' : '30px') + '"><button class="lnk" id="cfMan">My version isn\'t listed</button></p>';
         if (wiki || (!L.length && !R.length)) h += '<div class="addbar"><button class="btn block" id="cfGo">' + (wiki ? (pickE < 0 && pickT < 0 ? 'Skip · continue' : 'Continue') : 'Continue') + '</button></div>';
         h += '</div>';
-        const sc = api.body.scrollTop; api.body.innerHTML = h; api.body.scrollTop = sc;
+        const sc = api.el.scrollTop; api.body.innerHTML = h; api.el.scrollTop = sc;
         const needGen = () => { if (hits.length > 1 && !gsel) { D.toast('Choose the generation first', 'info'); api.body.querySelector('#cfG').classList.add('shake'); return true; } };
         const base = () => ({ make: f.make, makeId: f.makeId, famId, famName: f.name, year, gen: gsel ? genSnap(gsel, G.all) : null, genPick: hits.length > 1 ? 'user' : 'auto', vin: vin && vin.vin, dec: vin && vin.dec });
         api.body.querySelectorAll('#cfG [data-g]').forEach(b => b.onclick = () => { gsel = hits.find(g => g.slug === b.dataset.g); pickE = pickT = -1; draw(); });
@@ -277,7 +295,7 @@
         const row = f => '<button class="vpick" data-f="' + esc(f.id) + '">' + catImg({ famId: f.id, cls: 'thumb' }) + '<div class="grow"><div style="font-weight:650">' + esc(f.name) + '</div><div class="small dim">' + (year ? year : rangeTxt(f)) + (f.cls ? ' · ' + esc(f.cls) : '') + '</div></div>' + D.ic('chev', 'chev') + '</button>';
         return (live.length ? '<div class="kick" style="margin:14px 0 6px">' + (year ? year + ' models' : 'Current and recent') + '</div>' + live.map(row).join('') : '') + (past.length ? '<div class="kick" style="margin:18px 0 6px">' + (year ? '' : 'Earlier models') + '</div>' + past.map(row).join('') : '') + (!LL.length ? '<div class="empty sm"><b>No models match</b></div>' : '');
       };
-      api.body.innerHTML = '<div class="' + W + '"><div class="row sb" style="margin:6px 0 2px"><div class="kick">' + (year ? year + ' · ' : '') + m.nFam + ' model families · ' + m.y0 + '–' + m.y1 + '</div><button class="ibtn sm fav' + (fav ? ' on' : '') + '" id="mFav" aria-label="Favorite manufacturer">' + D.ic('star') + '</button></div><h2 class="addh" style="margin-top:0">' + esc(m.name) + '</h2><div class="search" style="margin-bottom:6px"><span>' + D.ic('search') + '</span><input class="inp" id="mQ" placeholder="Find a ' + esc(m.name) + ' model" autocomplete="off"></div><div id="mL">' + draw() + '</div><p style="text-align:center;margin:18px 0 30px"><button class="lnk" id="mMan">Model not listed?</button></p><div id="mVp"></div></div>';
+      api.body.innerHTML = '<div class="' + W + '"><div class="mkhead">' + D.ui.logo(m.id, m.name) + '<div class="grow"><h2 class="addh" style="margin:0">' + esc(m.name) + '</h2><div class="kick" style="margin-top:3px">' + (year ? year + ' · ' : '') + m.nFam + (m.nFam === 1 ? ' model family · ' : ' model families · ') + m.y0 + '–' + m.y1 + '</div></div><button class="ibtn sm fav' + (fav ? ' on' : '') + '" id="mFav" aria-label="Favorite manufacturer">' + D.ic('star') + '</button></div><div class="search" style="margin-bottom:6px"><span>' + D.ic('search') + '</span><input class="inp" id="mQ" placeholder="Find a ' + esc(m.name) + ' model" autocomplete="off"></div><div id="mL">' + draw() + '</div><p style="text-align:center;margin:18px 0 30px"><button class="lnk" id="mMan">Model not listed?</button></p><div id="mVp"></div></div>';
       const bind = () => api.body.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const f = I.famById[b.dataset.f]; if (year) chooseConfig(f.id, year, {}); else pickYear(f, f.years); });
       bind();
       api.body.querySelector('#mQ').oninput = e => { q = e.target.value; api.body.querySelector('#mL').innerHTML = draw(); bind(); };
@@ -287,12 +305,12 @@
   }
   function browse() {
     let mode = 'make', q = '';
-    D.ui.push({ title: 'Browse', render: async api => {
+    D.ui.push({ title: 'All manufacturers', render: async api => {
       const I = await D.vds.index();
       const draw = () => {
-        let h = '<div class="' + W + '"><div class="seg" id="bM" style="margin:6px 0 12px"><button data-m="make" class="' + (mode === 'make' ? 'on' : '') + '">By manufacturer</button><button data-m="year" class="' + (mode === 'year' ? 'on' : '') + '">By year</button></div>';
+        let h = '<div class="' + W + '"><div class="seg" id="bM" style="margin:6px 0 12px"><button data-m="make" class="' + (mode === 'make' ? 'on' : '') + '">A–Z</button><button data-m="year" class="' + (mode === 'year' ? 'on' : '') + '">By year</button></div>';
         if (mode === 'make') {
-          h += '<div class="search" style="margin-bottom:10px"><span>' + D.ic('search') + '</span><input class="inp" id="bQ" placeholder="Find a manufacturer" value="' + esc(q) + '" autocomplete="off"></div><div id="bL"></div>';
+          h += '<div class="search" style="margin-bottom:10px"><span>' + D.ic('search') + '</span><input class="inp" id="bQ" placeholder="Search manufacturers" value="' + esc(q) + '" autocomplete="off"></div><div id="bL"></div>';
           h += '<button class="cantfind" id="bVp" style="margin-bottom:30px"><b>Not listed?</b><span>Search all manufacturers known to NHTSA</span></button>';
         } else {
           h += '<div class="ygrid">'; for (let y = NOW_Y + 1; y >= 1984; y--) { if (I.fams.some(f => f.years.includes(y))) h += '<button data-y="' + y + '">' + y + '</button>'; } h += '</div>';
@@ -301,7 +319,7 @@
         api.body.innerHTML = h + '</div>';
         api.body.querySelectorAll('#bM [data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); });
         if (mode === 'make') {
-          const list = () => { const qq = D.vds.norm(q), F = favs(); const L = I.makes.filter(m => !qq || D.vds.norm(m.name).includes(qq)).sort((a, b) => (F.includes(b.id) - F.includes(a.id)) || a.name.localeCompare(b.name)); api.body.querySelector('#bL').innerHTML = L.length ? '<div class="list">' + L.map(m => '<button class="li mk" data-mk="' + m.id + '"><div class="grow"><b>' + esc(m.name) + '</b>' + (F.includes(m.id) ? ' <span class="favdot">' + D.ic('star') + '</span>' : '') + '<div class="tiny dim">' + m.nFam + (m.nFam === 1 ? ' family · ' : ' families · ') + m.y0 + '–' + m.y1 + '</div></div>' + D.ic('chev', 'chev') + '</button>').join('') + '</div>' : '<div class="empty sm"><b>No manufacturer matches</b><span>Try “Not listed?” below.</span></div>'; api.body.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => makePage(b.dataset.mk)); };
+          const list = () => { const qq = D.vds.norm(q), F = favs(); const L = I.makes.filter(m => !qq || D.vds.norm(m.name).includes(qq)).sort((a, b) => (F.includes(b.id) - F.includes(a.id)) || a.name.localeCompare(b.name)); api.body.querySelector('#bL').innerHTML = L.length ? '<div class="list">' + L.map(m => '<button class="li mk" data-mk="' + m.id + '">' + D.ui.logo(m.id, m.name) + '<div class="grow"><b>' + esc(m.name) + '</b>' + (F.includes(m.id) ? ' <span class="favdot">' + D.ic('star') + '</span>' : '') + '<div class="tiny dim">' + m.nFam + (m.nFam === 1 ? ' family · ' : ' families · ') + m.y0 + '–' + m.y1 + '</div></div>' + D.ic('chev', 'chev') + '</button>').join('') + '</div>' : '<div class="empty sm"><b>No manufacturer matches</b><span>Try “Not listed?” below.</span></div>'; api.body.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => makePage(b.dataset.mk)); };
           list(); api.body.querySelector('#bQ').oninput = e => { q = e.target.value; list(); };
           api.body.querySelector('#bVp').onclick = () => vpicMakesPage(q);
         } else {
@@ -371,7 +389,7 @@
     const s = D.sheet({ title: 'Your VIN', html: '<div class="vinhero"><div class="vbig">' + D.verify.seal({ full: true }) + '</div></div>' +
       '<div class="vinbox"><input class="inp" id="vaV" maxlength="17" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="17 characters" inputmode="text" value="' + esc(prefill || '') + '"><div class="vinacts"><button class="btn sm ghost" id="vaScan">' + D.ic('camera') + 'Scan</button><button class="btn sm ghost" id="vaPaste">Paste</button></div></div>' +
       '<div class="vcks" id="vaC"></div><div id="vaR"></div><button class="btn block" id="vaGo" style="margin-top:10px">' + D.ic('search') + 'Look up my car</button>' +
-      '<p class="tiny dim3" style="margin:12px 2px 0;text-align:center">On the driver-side door jamb, at the base of the windshield, or on your registration and insurance card. On iPhone you can also tap the box and use <b>Scan Text</b>. The VIN is checked with NHTSA\'s free decoder, stays on your phone and is never shown to anyone.</p>' });
+      '<p class="tiny dim3" style="margin:12px 2px 0;text-align:center">Driver-side door jamb, base of the windshield, or your registration card. Private: never shown to anyone.</p>' });
     const $ = q => s.body.querySelector(q), inp = $('#vaV');
     const upd = () => { const p = inp.selectionStart; inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17); try { inp.setSelectionRange(p, p); } catch (e) { } $('#vaC').innerHTML = vinChecks(inp.value); };
     inp.oninput = upd; upd();
@@ -451,11 +469,11 @@
       let h = '<div class="cfhero" style="margin:0" id="dHero">' + D.ui.carImg({ car: c, credit: true, eager: true }) + '</div><div class="' + W + '">' + steps(3);
       h += '<div class="kick" style="margin:2px 0 2px">' + esc(srcTxt) + '</div><h2 class="addh" style="margin:0 0 4px">' + esc(D.st.carName(c)) + '</h2>';
       if (c.vinv) h += '<div style="margin:6px 0 10px">' + (c.vinv.match === 'match' ? D.verify.badge(1) + ' <span class="small dim">checked on this iPhone</span>' : '<div class="note warn">' + D.ic('warn') + '<span>' + (c.vinv.cmp.issues.length ? 'The VIN doesn\'t agree with this version: ' + esc(c.vinv.cmp.issues.join('; ')) + '. No VIN badge until that\'s resolved.' : 'The VIN couldn\'t be fully matched to this version, so no badge yet.') + '</span></div>') + '</div>';
-      h += '<p class="small dim" style="margin:4px 0 10px">Does this look right? You can change anything later from the car page.</p>';
+      h += '<div style="height:8px"></div>';
       h += '<div class="list cfl">' + R.filter(r => r[1] != null && r[1] !== '').map(r => '<div class="li"><div class="grow dim">' + r[0] + '</div><div class="v">' + esc(String(r[1])) + (r[2] ? ' <span class="vtag">VIN</span>' : r[3] === 'wiki' ? ' <span class="src-l src-wiki">Wikipedia</span>' : '') + '</div></div>').join('') + '</div>';
-      if (us.engine || us.trans) h += '<p class="tiny dim3" style="margin:6px 2px 0">Picked by you from the generation\'s list on Wikipedia, so it\'s labelled that way on your spec sheet.</p>';
-      h += '<div class="field" style="margin-top:14px"><label>Trim' + (cf.trimSrc === 'vin' ? ' · from your VIN' : ' (optional)') + '</label><input class="inp" id="cTrim" value="' + esc(cf.trim || '') + '" placeholder="e.g. Premium Plus, Si, Lariat"' + (cf.trimSrc === 'vin' ? ' readonly' : '') + '></div>';
-      h += '<details class="more" id="dMore"><summary><span class="grow"><b>More details</b><small>Photo, colour, mileage, plate, VIN · optional</small></span>' + D.ic('chev', 'chev') + '</summary><div class="morein"><button class="btn ghost block" id="dPh" style="margin-bottom:14px">' + D.ic('camera') + 'Add a photo of your car</button>' + D.garage._form.detailsForm(c, false) + '</div></details>';
+      if (cf.gen) { const GF = genFacts(cf.gen).filter(r => r[0] !== 'Years'); if (GF.length) h += '<div class="addsec">' + esc(D.genName(cf.gen.label)) + ' <span class="src-l src-wiki">Wikipedia</span></div><div class="list facts">' + GF.map(r => '<div class="li"><div class="dim">' + r[0] + '</div><div class="v">' + esc(r[1]) + '</div></div>').join('') + '</div>'; }
+      h += '<details class="more" id="dMore"><summary><span class="grow"><b>Personalize</b><small>Photo, trim, color, mileage, plate, VIN</small></span>' + D.ic('chev', 'chev') + '</summary><div class="morein"><button class="btn ghost block" id="dPh" style="margin-bottom:14px">' + D.ic('camera') + 'Add a photo of your car</button>' +
+        '<div class="field"><label>Trim' + (cf.trimSrc === 'vin' ? ' · from your VIN' : '') + '</label><input class="inp" id="cTrim" value="' + esc(cf.trim || '') + '" placeholder="e.g. Premium Plus, Si, Lariat"' + (cf.trimSrc === 'vin' ? ' readonly' : '') + '></div>' + D.garage._form.detailsForm(c, false) + '</div></details>';
       h += '<div style="height:96px"></div><div class="addbar"><button class="btn block" id="dGo">' + D.ic('plus') + 'Add to garage</button></div></div>';
       api.body.innerHTML = h;
       const $ = q => api.body.querySelector(q);
@@ -489,7 +507,7 @@
       const F1 = [['mk', 'Manufacturer', p.make || '', 'e.g. Toyota'], ['md', 'Model', p.model || '', 'e.g. Supra'], ['yr', 'Year', p.year || '', 'e.g. 1994']];
       const F2 = [['tr', 'Trim', '', 'e.g. Turbo'], ['en', 'Engine', '', 'e.g. 3.0L twin-turbo I6'], ['hp', 'Power, hp (as published)', '', ''], ['tq', 'Torque, lb-ft', '', '']];
       const fld = ([k, l, v, ph]) => '<div class="field"><label>' + l + '</label><input class="inp" id="n_' + k + '" value="' + esc(v) + '" placeholder="' + esc(ph) + '"' + (['yr', 'hp', 'tq'].includes(k) ? ' inputmode="numeric"' : '') + '></div>';
-      api.body.innerHTML = '<div class="' + W + '">' + steps(2) + '<h2 class="addh">Tell us about your car</h2><p class="dim small" style="margin:0 0 16px">Just these three are needed. What you enter is labelled as yours. ' + (p.src === 'vpic' ? 'Make, model and year come from NHTSA.' : 'The make, model and year (never your VIN or personal details) also go to a private review queue so the catalog can grow.') + '</p>' +
+      api.body.innerHTML = '<div class="' + W + '">' + steps(2) + '<h2 class="addh">Enter your car</h2>' + (p.src === 'vpic' ? '' : '<p class="tiny dim3" style="margin:-6px 2px 16px">Make, model and year (never your VIN) go to a private review queue to grow the catalog.</p>') +
         F1.map(fld).join('') +
         '<details class="more"><summary><span class="grow"><b>Engine and more</b><small>Trim, engine, power, gearbox · optional</small></span>' + D.ic('chev', 'chev') + '</summary><div class="morein">' + F2.map(fld).join('') +
         '<div class="g2"><div class="field"><label>Transmission</label><select class="inp" id="n_trans"><option value="">—</option><option>Manual</option><option>Automatic</option><option>Dual-clutch</option><option>CVT</option><option>Single-speed (EV)</option></select></div><div class="field"><label>Drivetrain</label><select class="inp" id="n_drive"><option value="">—</option><option>FWD</option><option>RWD</option><option>AWD</option><option>4WD</option></select></div></div>' +

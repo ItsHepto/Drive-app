@@ -17,13 +17,19 @@ These need the free DRIVE network server (Supabase). See [server/SETUP.md](serve
 
 ## Adding a car
 
-**Garage → Add** offers three ways in:
+**Garage → Add** opens **Find your car**:
 
-- **Scan or enter VIN.** Scan the barcode on the door-jamb label or windshield (or type or paste it). DRIVE checks the format and check digit, decodes it with NHTSA's free vPIC service and fills in the make, model, year and, where the VIN encodes it, the trim.
-- **Search.** Type naturally: `2013 s4`, `e92 m3`, `b8.5 s4`, `c7 vette`, `corolla 05`, `godzilla`. Years, generation codes, engine codes, nicknames and small typos are understood.
-- **Browse** by manufacturer or by year.
+- **Search** (the main path). Type naturally: `2013 s4`, `e92 m3`, `b8.5 s4`, `c7 vette`, `corolla 05`, `godzilla`. Years, generation codes, engine codes, nicknames and small typos are understood. The best match shows as a large photo card.
+- **Scan or enter VIN** (optional), directly under the search bar. DRIVE checks the format and check digit and decodes it with NHTSA's free vPIC service. The VIN Verified badge appears only after that check succeeds and the VIN matches the car.
+- **Popular manufacturers** as logo tiles, plus a searchable **View all manufacturers** list.
 
-Can't find it? **Enter it yourself.** It's labelled as yours, stays unverified, and the make, model and year (never the VIN) go to a private review queue. Nothing reaches the shared catalog automatically.
+Then pick your version (EPA configurations, a DRIVE spec sheet, or the generation's engines and gearboxes from Wikipedia). The step is skipped when there's nothing to choose. Then check and add with one button. Photo, trim, color, mileage, plate and VIN are optional under **Personalize**.
+
+Can't find it? **Enter your car manually.** It's labelled as yours, stays unverified, and the make, model and year (never the VIN) go to a private review queue. Nothing reaches the shared catalog automatically.
+
+Photos are representative Wikimedia Commons images of the right generation, credited on each. When none is available, a body-style silhouette (sedan, hatchback, wagon, coupe, SUV, off-roader, pickup, van) stands in, chosen from the vehicle's body classification.
+
+Manufacturer logos are the monochrome marks from [Simple Icons](https://simpleicons.org) (CC0). They're trademarks of their owners, shown only to identify the maker; see `img/logos/NOTICE.md`. Makes without a mark get a monogram.
 
 ## Where the vehicle data comes from
 

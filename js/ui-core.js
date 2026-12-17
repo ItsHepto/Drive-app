@@ -59,15 +59,23 @@
     if (/coupe|roadster|convertible|cabrio|fastback|gt|hyper|mid|muscle|rear|wedge|two seat|minicompact/.test(b)) return 'sports';
     return 'sedan';
   }
-  // very dark paint would vanish on the dark card: lift it to a charcoal that still reads as black
+  // paint tint for silhouettes: none → the theme's neutral grey (CSS --silc). Very dark paint is lifted so it
+  // still reads on the dark card; very light paint gets an outline in light mode (data-l).
   function silPaint(c) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return '#8a8d92';
-    const n = parseInt(m[1], 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
-    return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 58 ? '#3d4148' : '#' + m[1];
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return null;
+    const n = parseInt(m[1], 16), r = n >> 16, g = n >> 8 & 255, b = n & 255, l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return { c: l < 58 ? '#3d4148' : '#' + m[1], light: l > 165 };
   }
   function silHTML(body, name, paint) {
-    const k = silKind(body, name); paint = silPaint(paint);
-    return '<div class="sil" style="--sc:' + esc(paint || '#8a8d92') + ';-webkit-mask-image:url(img/sil/' + k + '.png);mask-image:url(img/sil/' + k + '.png)" role="img" aria-label="' + esc((name ? name + ' · ' : '') + 'silhouette') + '"></div>';
+    const k = silKind(body, name), p = silPaint(paint);
+    return '<div class="sil sil-' + k + '"' + (p && p.light ? ' data-l="1"' : '') + ' style="' + (p ? '--sc:' + esc(p.c) + ';' : '') + '-webkit-mask-image:url(img/sil/' + k + '.png);mask-image:url(img/sil/' + k + '.png)" role="img" aria-label="' + esc((name ? name + ' · ' : '') + k + ' silhouette') + '"></div><i class="silg"></i>';
+  }
+  // manufacturer mark: Simple Icons logo (CC0; trademarks of their owners) as a tinted mask, else a monogram
+  function logo(makeId, name) {
+    const L = D.LOGOS && D.LOGOS[makeId];
+    if (L) return '<span class="mlogo" role="img" aria-label="' + esc(name || L.t) + ' logo"><i style="-webkit-mask-image:url(img/logos/' + esc(makeId) + '.svg);mask-image:url(img/logos/' + esc(makeId) + '.svg)"></i></span>';
+    const ini = String(name || makeId).split(/[\s-]+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    return '<span class="mlogo mono" aria-hidden="true">' + esc(ini) + '</span>';
   }
   function imgFail(img) { const box = img.closest('.ph-img'); if (!box) return; box.classList.add('art', 'failed'); box.classList.remove('rep', 'studio'); img.remove(); box.querySelectorAll('.cr, .credit, .ill').forEach(n => n.remove()); box.insertAdjacentHTML('beforeend', '<div class="ill">PHOTO UNAVAILABLE</div>'); if (!box.querySelector('.sil')) box.insertAdjacentHTML('afterbegin', silHTML(box.dataset.body || 'sedan', box.dataset.name || '', box.dataset.paint)); }
   function carImg(o) {
@@ -182,5 +190,5 @@
   }
   function toggle(on, attrs) { return '<button class="tog' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" ' + (attrs || '') + '></button>'; }
 
-  D.ui = { push, pop, popAll, refreshPages, photoFor, carImg, imgFail, silHTML, silKind, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
+  D.ui = { push, pop, popAll, refreshPages, photoFor, carImg, imgFail, silHTML, silKind, logo, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
 })(window.D);
