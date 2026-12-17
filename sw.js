@@ -1,5 +1,5 @@
 /* DRIVE app shell cache. Map tiles and search requests are not cached here. */
-const V = 'drive-v4-4';
+const V = 'drive-v4-5';
 const SHELL = ['./', 'index.html', 'app.css', 'manifest.json', 'icon.png', 'img/sil/sedan.png', 'img/sil/hatch.png', 'img/sil/wagon.png', 'img/sil/suv.png', 'img/sil/offroad.png', 'img/sil/truck.png', 'img/sil/van.png', 'img/sil/sports.png', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
   'js/util.js', 'js/logos.js', 'js/vehicles.js', 'js/carart.js', 'js/physics.js', 'js/world.js', 'js/geo.js', 'js/state.js', 'js/gps.js', 'js/perf.js', 'js/demo.js', 'js/mapview.js', 'js/ui-core.js', 'js/photos.js', 'js/config.js', 'js/net.js', 'js/verify.js', 'js/wikigen.js', 'js/vds.js', 'js/vinscan.js', 'js/ui-add.js', 'js/ui-cat.js', 'js/ui-drive.js', 'js/social.js', 'js/cockpit.js', 'js/ui-garage.js', 'js/ui-perf.js', 'js/ui-community.js', 'js/ui-profile.js', 'js/onboard.js', 'js/main.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

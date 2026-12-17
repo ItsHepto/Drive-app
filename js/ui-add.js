@@ -94,14 +94,14 @@
         $('#aVin').hidden = false;
         let x = '';
         if (R.length) x += '<div class="addsec">Recent</div><div class="chips">' + R.slice(0, 4).map(r => '<button class="chip" data-rq="' + esc(r) + '">' + esc(r) + '</button>').join('') + '</div>';
-        x += '<div class="addsec">Popular</div><div class="addmk" id="aMk">' + Array.from({ length: 12 }, () => '<span class="mkt sk"><i></i><b></b></span>').join('') + '</div>';
-        x += '<button class="allmk" id="aBrowse">' + D.ic('grid') + '<span class="grow">View all manufacturers</span>' + D.ic('chev', 'chev') + '</button>';
+        x += '<div class="addsec">Manufacturers</div><div class="addmk" id="aMk">' + Array.from({ length: 12 }, () => '<span class="mkt sk"><i></i><b></b></span>').join('') + '</div>';
+        x += '<button class="allmk" id="aBrowse">' + D.ic('grid') + '<span class="grow">Search or browse by year</span>' + D.ic('chev', 'chev') + '</button>';
         x += '<p class="addfoot"><button class="lnk" id="aMan">Enter your car manually</button></p>';
         out.innerHTML = x;
         D.vds.index().then(I => {
           if (!out.isConnected || q.value.trim()) return;
           const F = favs(), mk = out.querySelector('#aMk');
-          if (mk) mk.innerHTML = popularMakes(I, 12).map(m => '<button class="mkt' + (F.includes(m.id) ? ' fav' : '') + '" data-mk="' + m.id + '">' + D.ui.logo(m.id, m.name) + '<b>' + esc(SHORT[m.id] || m.name) + '</b></button>').join('');
+          if (mk) mk.innerHTML = popularMakes(I).map(m => '<button class="mkt' + (F.includes(m.id) ? ' fav' : '') + '" data-mk="' + m.id + '">' + D.ui.logo(m.id, m.name) + '<b>' + esc(SHORT[m.id] || m.name) + '</b></button>').join('');
           out.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => makePage(b.dataset.mk));
           if (I.error) out.insertAdjacentHTML('afterbegin', '<div class="note warn" style="margin-top:14px">' + D.ic('warn') + '<span>' + esc(I.error) + '</span></div>');
         });
