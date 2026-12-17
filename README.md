@@ -29,7 +29,7 @@ Can't find it? **Enter your car manually.** It's labelled as yours, stays unveri
 
 Photos are representative Wikimedia Commons images of the right generation, credited on each. When none is available, a body-style silhouette (sedan, hatchback, wagon, coupe, SUV, off-roader, pickup, van) stands in, chosen from the vehicle's body classification.
 
-Manufacturer logos are the monochrome marks from [Simple Icons](https://simpleicons.org) (CC0). They're trademarks of their owners, shown only to identify the maker; see `img/logos/NOTICE.md`. Makes without a mark get a monogram.
+Manufacturer logos are the monochrome marks from [Simple Icons](https://simpleicons.org) (CC0), plus Public Domain files from Wikimedia Commons for Mercedes-Benz, Lexus, Dodge and Rivian. They're trademarks of their owners, shown only to identify the maker; see `img/logos/NOTICE.md`. Makes without a mark get a monogram.
 
 ## Where the vehicle data comes from
 

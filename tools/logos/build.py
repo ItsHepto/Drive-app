@@ -15,6 +15,17 @@ for mid, s in M.items():
     assert re.fullmatch(r'<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>[^<]*</title><path d="[^"<>]*"/></svg>\s*', svg), mid
     open(os.path.join(OUT, mid + '.svg'), 'w').write(svg)
     man[mid] = {'t': x['title'], 'src': x.get('source', ''), 'g': x.get('guidelines', '') or ''}
-js = '/* Manufacturer logo marks: monochrome SVGs from Simple Icons (simpleicons.org, CC0 1.0) in img/logos.\n   Logos are trademarks of their owners, shown only to identify the manufacturer. No endorsement is implied.\n   Rebuild with tools/logos/build.py. See img/logos/NOTICE.md. */\n(function (D) {\n  D.LOGOS = ' + json.dumps(man, separators=(',', ':')) + ';\n})(window.D);\n'
+# Marks Simple Icons doesn't carry: Public Domain files from Wikimedia Commons (trademarked; see NOTICE.md).
+# The committed SVGs were cropped to the emblem (viewBox only); this keeps them in the manifest.
+EXTRA = {
+    'mercedes-benz': ('Mercedes-Benz', 'https://commons.wikimedia.org/wiki/File:Mercedes-Benz_Star_2022.svg'),
+    'lexus': ('Lexus', 'https://commons.wikimedia.org/wiki/File:Lexus_logo.svg'),
+    'dodge': ('Dodge', 'https://commons.wikimedia.org/wiki/File:Dodge_2022_logo.svg'),
+    'rivian': ('Rivian', 'https://commons.wikimedia.org/wiki/File:Rivian_logo.svg'),
+}
+for mid, (t, src) in EXTRA.items():
+    if os.path.exists(os.path.join(OUT, mid + '.svg')) and mid not in man:
+        man[mid] = {'t': t, 'src': src, 'g': '', 'lic': 'Public domain (Wikimedia Commons)'}
+js = '/* Manufacturer logo marks: monochrome SVGs from Simple Icons (simpleicons.org, CC0 1.0), plus four Public Domain files\n   from Wikimedia Commons (Mercedes-Benz, Lexus, Dodge, Rivian), in img/logos.\n   Logos are trademarks of their owners, shown only to identify the manufacturer. No endorsement is implied.\n   Rebuild with tools/logos/build.py. See img/logos/NOTICE.md. */\n(function (D) {\n  D.LOGOS = ' + json.dumps(man, separators=(',', ':')) + ';\n})(window.D);\n'
 open(os.path.join(ROOT, 'js/logos.js'), 'w').write(js)
 print(len(man), 'logos')
