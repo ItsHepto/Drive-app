@@ -33,7 +33,9 @@
     if (cap.ok === false) { G.status = 'unavailable'; G.msg = cap.why; emit(); return; }
     G.status = 'acquiring'; G.msg = 'Waiting for a GPS fix…'; G.src = 'phone'; G.dts = []; emit();
     try {
+      const asked = Date.now();
       G.watchId = navigator.geolocation.watchPosition(p => onFix(fromPosition(p)), e => {
+        G.err = { code: e.code, msg: String(e.message || ''), ms: Date.now() - asked, t: Date.now() };
         G.status = e.code === 1 ? 'denied' : 'error';
         G.msg = e.code === 1 ? (window.self !== window.top ? 'Location is blocked in this embedded preview. Use the hosted version of DRIVE for real GPS.' : 'Location permission was denied. Enable it for this site in Settings › Safari › Location (or your browser\'s site settings).') : e.code === 3 ? 'No GPS fix yet. Move to open sky; recording continues when a fix arrives.' : 'Location error: ' + (e.message || 'unknown');
         if (e.code === 1) stopPhone(null, true);
@@ -48,6 +50,20 @@
     G.watchId = null; if (!G.replay) { G.status = force ? G.status : 'off'; }
     emit();
   }
+  /* One-off location request from a button tap (a user gesture), used by the location help sheet. */
+  function probe() {
+    return new Promise(res => {
+      if (!('geolocation' in navigator)) return res({ ok: false, code: 0, msg: 'No location support', ms: 0 });
+      const t0 = Date.now();
+      try {
+        navigator.geolocation.getCurrentPosition(p => { onFix(fromPosition(p)); res({ ok: true, ms: Date.now() - t0, acc: p.coords.accuracy }); },
+          e => { G.err = { code: e.code, msg: String(e.message || ''), ms: Date.now() - t0, t: Date.now() }; res({ ok: false, code: e.code, msg: String(e.message || ''), ms: Date.now() - t0 }); },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      } catch (e) { res({ ok: false, code: 0, msg: String(e.message || e), ms: 0 }); }
+    });
+  }
+  async function permState() { try { if (!navigator.permissions || !navigator.permissions.query) return 'unknown'; return (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) { return 'unknown'; } }
+
   /* Demo replay: feeds recorded sample fixes through exactly the same pipeline, time-compressed. */
   function startReplay(samples, rate, onEnd) {
     stopReplay();
@@ -70,7 +86,7 @@
     const s = G.status;
     return { status: s, label: { good: 'GPS good', fair: 'GPS fair', poor: 'GPS weak', acquiring: 'Acquiring GPS', off: 'GPS off', denied: 'Location blocked', unavailable: 'No GPS', error: 'GPS error' }[s] || s, acc: G.acc, hz: G.hz, msg: G.msg, src: G.src };
   }
-  D.gps = { capability, startPhone, stopPhone, startReplay, stopReplay, subscribe, quality, state: G };
+  D.gps = { capability, probe, permState, startPhone, stopPhone, startReplay, stopReplay, subscribe, quality, state: G };
 
   /* ===================== Trip recorder ===================== */
   const REC = { on: false };

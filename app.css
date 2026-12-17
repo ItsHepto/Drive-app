@@ -836,3 +836,4 @@ html[data-app-theme=light] .ph-img .sil[data-l]{background:color-mix(in srgb,var
 .bnopts .sw svg{width:22px;height:22px;color:var(--ink2)}
 .bnopts button.on .sw{box-shadow:0 0 0 2.5px var(--acc)}
 .dcard .ph-img.bnr{aspect-ratio:16/10;height:auto;border-radius:18px}
+.gpsp{border:0;color:var(--ink);font-family:var(--ui);cursor:pointer}

@@ -8,13 +8,13 @@
   function build() {
     const el = D.$('#scr-drive');
     el.innerHTML = '<div class="mapwrap" id="dmap"></div>' +
-      '<div class="mtop"><div class="gpsp" id="gpsP"><i></i><span>GPS off</span></div><span class="grow"></span><span id="demoF"></span></div>' +
+      '<div class="mtop"><button class="gpsp" id="gpsP"><i></i><span>GPS off</span></button><span class="grow"></span><span id="demoF"></span></div>' +
       '<button class="livechip" id="liveChip" data-act="netPage"></button>' +
       '<button class="rbtn" id="mcRep" data-act="report" aria-label="Report police, crash or hazard">' + D.ic('report') + '</button>' +
       '<div class="mctl"><button id="mcLoc" aria-label="Show my location">' + D.ic('locate') + '</button><button id="mcN" aria-label="Reset north">' + D.ic('north') + '</button><button id="mcL" aria-label="Map layers">' + D.ic('layers') + '</button></div>' +
       '<div class="drawer" id="drw"><div class="dh" id="drwH"><div class="grab"></div><div id="drwPeek"></div></div><div class="db" id="drwB"></div></div>';
     V.built = true;
-    D.$('#mcLoc').onclick = locate; D.$('#mcN').onclick = () => V.M && V.M.north(); D.$('#mcL').onclick = layersSheet;
+    D.$('#gpsP').onclick = () => D.S.demo ? null : locHelp(); D.$('#mcLoc').onclick = locate; D.$('#mcN').onclick = () => V.M && V.M.north(); D.$('#mcL').onclick = layersSheet;
     bindDrawer();
     makeMap();
     unsubGps = D.gps.subscribe(onGps);
@@ -42,12 +42,54 @@
     const cap = D.gps.capability();
     if (cap.ok !== true && !D.gps.state.last) { infoSheet('Location', cap.why || 'Location is not available.'); D.gps.startPhone('map'); return; }
     D.S.seen.locOK = 1; D.save();
-    D.gps.startPhone('map'); setFollow(true);
+    if (D.gps.state.status === 'denied') return locHelp(true);
+    V.wantHelp = true; D.gps.startPhone('map'); setFollow(true);
+  }
+  /* Location help: shows what Safari actually answered and the setting that fixes it */
+  async function locHelp(retry) {
+    const sa = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const s = D.sheet({ title: 'Location', full: true, html: '<div id="lhB"><p class="dim">Checking…</p></div>' });
+    const body = s.body.querySelector('#lhB');
+    const paint = async (r, busy) => {
+      const G = D.gps.state, perm = await D.gps.permState(), e = r && !r.ok ? r : G.err;
+      const got = G.status === 'good' || G.status === 'fair' || G.status === 'poor';
+      const auto = e && e.code === 1 && e.ms < 600;   // refused without showing a prompt
+      const row = (k, v) => '<div class="li"><div class="grow dim">' + k + '</div><div class="v" style="color:var(--ink);text-align:right">' + esc(v) + '</div></div>';
+      const step = (n, t, d) => '<div class="li" style="align-items:flex-start"><div class="lic" style="font-weight:700">' + n + '</div><div class="grow"><div class="t">' + t + '</div>' + (d ? '<div class="s" style="margin-top:2px">' + d + '</div>' : '') + '</div></div>';
+      let h = '';
+      if (got) h += '<div class="note" style="margin-bottom:14px">' + D.ic('check') + '<span>Location is working (±' + Math.round(G.acc) + ' m).</span></div>';
+      h += '<div class="kick" style="margin:0 0 6px">WHAT SAFARI REPORTS</div><div class="list">' +
+        row('This site\'s permission', { granted: 'Allowed', denied: 'Denied', prompt: 'Ask', unknown: 'Not reported' }[perm] || perm) +
+        row('Last answer', busy ? 'Asking…' : got ? 'Position received' : e ? ({ 1: 'Refused', 2: 'No position available', 3: 'Timed out' }[e.code] || 'Error') + (e.code === 1 ? (auto ? ' instantly, no prompt' : ' after the prompt') : '') : 'Not asked yet') +
+        row('Opened as', sa ? 'Home Screen app' : 'Safari tab') + '</div>';
+      if (!got) {
+        h += '<div class="kick" style="margin:20px 0 6px">FIX IT</div><div class="list">';
+        let n = 1;
+        if (perm === 'denied') h += step(n++, 'Allow this site', 'In Safari on this page, tap the <b>☰</b> (or <b>aA</b>) button in the address bar → <b>Website Settings</b> → <b>Location</b> → <b>Allow</b>.');
+        h += step(n++, 'Location Services → Safari Websites', 'Settings → Privacy &amp; Security → Location Services: make sure it\'s <b>on</b>, then tap <b>Safari Websites</b> → <b>While Using the App</b> (not Never, not "Ask Next Time"). Turn on <b>Precise Location</b>.');
+        h += step(n++, 'Safari\'s own location setting', 'Settings → Apps → Safari → <b>Location</b> → <b>Allow</b>. (On older iOS: Settings → Safari → Location.)');
+        h += step(n++, 'Screen Time restrictions', 'Settings → Screen Time → Content &amp; Privacy Restrictions → <b>Location Services</b> must be <b>Allow Changes</b>, and Safari Websites must not be locked.');
+        if (sa) h += step(n++, 'Home Screen app', 'Home Screen apps keep their own permission. If it stays blocked, open the site in Safari, or delete the Home Screen icon and add it again (back up your data first: Profile → Your data).');
+        h += step(n++, 'Still refused instantly?', 'Safari can keep a refusal for up to a day. Fully close Safari (swipe it away in the app switcher), reopen this page, and tap Try again.');
+        h += '</div>';
+      }
+      h += '<button class="btn block" id="lhGo" style="margin-top:18px"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Asking for location…' : got ? 'Done' : 'Try again') + '</button><p class="tiny dim3" style="margin:12px 2px 30px">DRIVE only uses your location while it is open, to show you on the map and record drives you start.</p>';
+      body.innerHTML = h;
+      body.querySelector('#lhGo').onclick = async () => {
+        if (got) { s.close(); return; }
+        paint(null, true); const res = await D.gps.probe(); await paint(res);
+        if (res.ok) { D.S.seen.locOK = 1; D.save(); D.gps.startPhone('map'); setFollow(true); D.toast('Location on', 'locate'); }
+      };
+    };
+    if (retry) { paint(null, true); const res = await D.gps.probe(); paint(res); if (res.ok) { D.gps.startPhone('map'); setFollow(true); } }
+    else paint();
   }
   function demoMe() { const r = D.rec.state; if (r.on && r.L) return r.L; const W = D.world, T = D.S.lastDemoNode != null ? W.nodes[D.S.lastDemoNode] : W.towns[0]; return D.demo.toLL(T.x, T.y); }
   function onGps(f, G) {
     const p = D.$('#gpsP'); if (!p) return;
     const q = D.gps.quality();
+    if (G && G.status === 'denied' && V.wantHelp) { V.wantHelp = false; locHelp(); }
+    else if (G && G.status !== 'acquiring' && G.status !== 'off') V.wantHelp = false;
     p.className = 'gpsp ' + q.status;
     p.querySelector('span').textContent = q.src === 'demo' && q.status !== 'off' ? 'Demo replay' : q.status === 'good' || q.status === 'fair' || q.status === 'poor' ? q.label + ' · ±' + Math.round(q.acc) + ' m' : q.label;
     if (V.M && f) V.M.setData({ me: { lat: f.lat, lon: f.lon, hdg: f.spd > 1.5 ? (f.hdg != null ? f.hdg : D.rec.state.hdg) : null, acc: f.acc } });
@@ -192,7 +234,7 @@
     D.rec.start({ dest: V.dest, route: V.route, convoy: V.convoy });
     afterStart();
     // if permission fails, end cleanly with an explanation
-    const off = D.gps.subscribe((f, G) => { if (G.status === 'denied' || G.status === 'unavailable') { off(); if (D.rec.state.on && !D.rec.state.fixes) { D.rec.finish(true); D.cockpit.close(); renderDrawer(); infoSheet('Location blocked', G.msg); } } if (f) off(); });
+    const off = D.gps.subscribe((f, G) => { if (G.status === 'denied' || G.status === 'unavailable') { off(); if (D.rec.state.on && !D.rec.state.fixes) { D.rec.finish(true); D.cockpit.close(); renderDrawer(); if (G.status === 'denied') locHelp(); else infoSheet('Location unavailable', G.msg); } } if (f) off(); });
   }
   function afterStart() { D.haptic('success'); setOpen(false); setFollow(true); renderDrawer(); refreshLayers(); D.refreshTabbar(); if (D.S.settings.autoCockpit) D.cockpit.open(); }
   function finishDrive() {
