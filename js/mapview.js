@@ -87,6 +87,18 @@
     M.center = () => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; };
     M.setTheme = () => { const t = theme(); if (t === M.styleName) return; M.styleName = t; map.setStyle(STYLES[t]); };
     M.onTap = fn => M.tapFns.push(fn); M.onMove = fn => M.moveFns.push(fn);
+    const mk = new Map();
+    M.setMarkers = list => {
+      const seen = new Set();
+      (list || []).forEach(o => {
+        seen.add(o.id); let r = mk.get(o.id);
+        if (!r) { const e = document.createElement('div'); e.className = 'mk ' + (o.cls || ''); r = { e, m: new ml.Marker({ element: e, anchor: o.anchor || 'center' }), h: null }; r.m.setLngLat([o.lon, o.lat]).addTo(map); mk.set(o.id, r); }
+        if (r.h !== o.html) { r.e.innerHTML = o.html; r.h = o.html; }
+        r.e.className = 'mk ' + (o.cls || ''); r.e.onclick = o.onTap ? ev => { ev.stopPropagation(); o.onTap(o); } : null;
+        r.m.setLngLat([o.lon, o.lat]); if (o.z != null) r.e.style.zIndex = o.z;
+      });
+      mk.forEach((r, id) => { if (!seen.has(id)) { r.m.remove(); mk.delete(id); } });
+    };
     M.resize = () => map.resize();
     M.destroy = () => { try { map.remove(); } catch (e) { } };
     M.attribution = 'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors';
@@ -117,6 +129,8 @@
     const tag = document.createElement('div'); tag.className = 'mv-tag'; el.appendChild(tag);
     tag.textContent = demo ? 'Demo map · fictional region' : 'Basemap offline here · your recorded data only';
     const ctx = cv.getContext('2d');
+    const mkLayer = document.createElement('div'); mkLayer.className = 'mv-mks'; el.appendChild(mkLayer);
+    const mks = new Map();
     const M = { kind: 'canvas', data: { lines: [], pts: [], heat: [], me: null }, tapFns: [], moveFns: [], followOn: false, headingUp: false };
     const c0 = opts.center || (demo ? D.demo.toLL(19500, 15500) : { lat: 39.5, lon: -98.35 });
     const cam = { x: mx(c0.lon), y: my(c0.lat), z: opts.zoom != null ? opts.zoom : (demo ? 12 : 4), b: 0 };
@@ -165,6 +179,7 @@
         if (me.hdg != null) { const a = (me.hdg - cam.b - 90) * Math.PI / 180; const g = ctx.createRadialGradient(q[0], q[1], 4, q[0], q[1], 46); g.addColorStop(0, 'rgba(47,125,255,.55)'); g.addColorStop(1, 'rgba(47,125,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.arc(q[0], q[1], 46, a - .45, a + .45); ctx.closePath(); ctx.fill(); }
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, 7); ctx.fill(); ctx.fillStyle = '#2f7dff'; ctx.beginPath(); ctx.arc(q[0], q[1], 6.5, 0, 7); ctx.fill();
       }
+      mks.forEach(r => { const q = toScr(r.o.lat, r.o.lon, w, h); const off = q[0] < -60 || q[0] > w + 60 || q[1] < -60 || q[1] > h + 60; r.e.style.display = off ? 'none' : ''; r.e.style.transform = 'translate(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px) translate(-50%,' + (r.o.anchor === 'bottom' ? '-100%' : '-50%') + ')'; });
     }
     raf = requestAnimationFrame(draw);
     // gestures
@@ -198,6 +213,17 @@
     M.north = () => go(null, null, 0);
     M.bearing = () => cam.b; M.zoom = () => cam.z; M.center = () => ({ lat: uny(cam.y), lon: unx(cam.x) });
     M.setTheme = () => { dirty = true; };
+    M.setMarkers = list => {
+      const seen = new Set();
+      (list || []).forEach(o => {
+        seen.add(o.id); let r = mks.get(o.id);
+        if (!r) { const e = document.createElement('div'); mkLayer.appendChild(e); r = { e, h: null }; mks.set(o.id, r); }
+        r.o = o; if (r.h !== o.html) { r.e.innerHTML = o.html; r.h = o.html; }
+        r.e.className = 'mk ' + (o.cls || ''); r.e.onclick = o.onTap ? ev => { ev.stopPropagation(); o.onTap(o); } : null; if (o.z != null) r.e.style.zIndex = o.z;
+      });
+      mks.forEach((r, id) => { if (!seen.has(id)) { r.e.remove(); mks.delete(id); } });
+      dirty = true;
+    };
     M.onTap = fn => M.tapFns.push(fn); M.onMove = fn => M.moveFns.push(fn);
     M.resize = () => { dirty = true; };
     M.destroy = () => cancelAnimationFrame(raf);

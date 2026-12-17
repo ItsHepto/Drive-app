@@ -16,7 +16,7 @@
     el.querySelector('#cmNew').onclick = () => ({ feed: postSheet, convoys: newConvoy, meets: () => meetSheet(), clubs: postSheet })[view]();
     ({ feed, convoys, meets, clubs })[view](el.querySelector('#cmBody'));
   }
-  const syncNote = () => D.S.demo ? '' : '<div class="note" style="margin-bottom:18px">' + D.ic('cloud') + '<span>Community sync isn\'t connected yet. Posts, convoys and meets you create are kept on this phone; sharing with other drivers needs DRIVE accounts.</span></div>';
+  const syncNote = () => D.S.demo ? '' : '<div class="note" style="margin-bottom:18px">' + D.ic('cloud') + '<span>' + (D.net.on() ? 'Posts and meets stay on this phone for now. Convoys you create are shared with members through the DRIVE network.' : 'Posts, convoys and meets you create are kept on this phone. Join the DRIVE network (Profile → Live map &amp; friends) to run convoys with other drivers.') + '</span></div>';
 
   /* ---------- activity ---------- */
   function feed(el) {
@@ -91,6 +91,10 @@
       const n = g('#cvN').value.trim(); if (!n) { g('#cvN').focus(); return; }
       const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
       const c = { id: D.uid(), name: n, code, when: g('#cvW').value ? new Date(g('#cvW').value).getTime() : null, dest: dest ? dest.name : null, destP: dest, members: ['me'], privacy: g('#cvP .on').dataset.p, share: false, mine: true };
+      if (D.net.on()) {
+        const hrs = Math.min(24, Math.max(1, Math.ceil(((c.when || Date.now()) - Date.now()) / 3600000) + 6));
+        try { const sc = await D.net.rpc('convoy_create', { cname: n, hours: hrs }); c.sid = sc.id; c.code = sc.code; c.ends = Date.parse(sc.ends_at); } catch (e) { D.toast('Saved on this phone only: ' + esc(e.message), 'warn'); }
+      }
       S.convoys.push(c); D.save(); s.close(); view = 'convoys'; D.go('community'); convoyPage(c.id);
     };
   }
@@ -103,7 +107,8 @@
   }
   function joinSheet() {
     const s = D.sheet({ title: 'Join a convoy', html: '<input class="inp" id="jC" maxlength="6" autocapitalize="characters" placeholder="6-character code" style="font:600 24px var(--num);letter-spacing:.3em;text-align:center;height:60px"><div id="jM" style="margin:12px 0"></div><button class="btn block" id="jGo">Join</button>' });
-    s.body.querySelector('#jGo').onclick = () => { const code = s.body.querySelector('#jC').value.trim().toUpperCase(); const c = D.S.convoys.find(x => x.code === code); if (c) { s.close(); convoyPage(c.id); return; } s.body.querySelector('#jM').innerHTML = '<div class="note">' + D.ic('info') + '<span>' + (code.length < 6 ? 'Enter the full code.' : 'Joining someone else\'s convoy needs DRIVE accounts, which aren\'t live yet. Codes for convoys created on this phone open directly.') + '</span></div>'; };
+    s.body.querySelector('#jGo').onclick = async () => { const code = s.body.querySelector('#jC').value.trim().toUpperCase(); const c = D.S.convoys.find(x => x.code === code); if (c) { s.close(); convoyPage(c.id); return; }
+      if (code.length === 6 && D.net.on()) { try { const sc = await D.net.rpc('convoy_join', { jcode: code }); const nc = { id: D.uid(), sid: sc.id, name: sc.name, code: sc.code, when: null, members: ['me'], privacy: 'invite', share: false, mine: false, ends: Date.parse(sc.ends_at) }; D.S.convoys.push(nc); D.save(); s.close(); convoyPage(nc.id); return; } catch (e) { s.body.querySelector('#jM').innerHTML = '<div class="note">' + D.ic('info') + '<span>' + esc(e.message) + '</span></div>'; return; } } s.body.querySelector('#jM').innerHTML = '<div class="note">' + D.ic('info') + '<span>' + (code.length < 6 ? 'Enter the full code.' : 'Joining someone else\'s convoy needs DRIVE accounts, which aren\'t live yet. Codes for convoys created on this phone open directly.') + '</span></div>'; };
   }
   function convoyPage(id) {
     D.ui.push({ title: 'Convoy', render: api => {
@@ -112,13 +117,15 @@
       let h = '<div class="' + W + '">' + (S.demo ? '<div class="note warn" style="margin:4px 0 16px">' + D.ic('warn') + '<span>Demo convoy with sample members. No real people or locations.</span></div>' : '') + '<div class="kick" style="margin-top:6px">' + (c.when ? esc(D.f2.dayS(c.when).toUpperCase() + ' · ' + D.f2.timeS(c.when)) : 'NO DATE SET') + '</div><h2 style="font:700 30px/1.08 var(--ui);letter-spacing:-.025em;margin:6px 0 4px">' + esc(c.name) + '</h2><div class="dim">' + esc(c.dest ? 'Destination: ' + c.dest : 'No destination set') + '</div>';
       h += '<div class="sec"><div class="kick" style="margin-bottom:8px">INVITE CODE</div><div class="code">' + esc(c.code) + '</div><button class="btn ghost block" id="cvCopy" style="margin-top:10px">' + D.ic('copy') + 'Copy invite</button></div>';
       h += '<div class="sec"><div class="sech"><h2>Members</h2><span class="dim small">' + c.members.length + '</span></div><div class="list">' + c.members.map(m => { if (m === 'me') { const car = D.st.car(); return '<div class="li">' + D.ui.carImg({ car, cls: 'thumb', label: false }) + '<div class="grow"><div class="t">' + esc(S.profile.name || 'You') + ' (you)</div><div class="s">' + esc(car ? D.st.carName(car) : '') + '</div></div></div>'; } const p = P.find(x => x.id === m); return p ? '<div class="li">' + D.ui.carImg({ vid: p.car, cls: 'thumb', label: false }) + '<div class="grow"><div class="t">' + esc(p.name) + ' <span class="badge demo">DEMO</span></div><div class="s">' + esc(p.carName) + '</div></div></div>' : ''; }).join('') + '</div></div>';
-      h += '<div class="sec"><div class="li" style="padding:6px 0;opacity:.6"><div class="grow"><div class="t">Share my live location with members</div><div class="s">Opt-in per convoy, members only, stops automatically when the convoy ends. Available when DRIVE accounts launch.</div></div><span class="badge">Soon</span></div></div>';
+      if (c.sid && D.net.on()) h += '<div class="sec"><div class="li" style="padding:6px 0"><div class="grow"><div class="t">Share my exact location with members</div><div class="s">While you drive, members only' + (c.ends ? ', until ' + esc(D.f2.timeS(c.ends)) : '') + '. Never inside your home zone. Same switch as “Friends and convoys”.</div></div>' + D.ui.toggle(!!S.social.shareFriends, 'id="cvShr" aria-label="Share with convoy"') + '</div><button class="lnk" data-act="netPage" style="margin-top:4px">See members on the live map</button></div>';
+      else h += '<div class="sec"><div class="li" style="padding:6px 0;opacity:.6"><div class="grow"><div class="t">Share my live location with members</div><div class="s">' + (S.demo ? 'Not available with demo data.' : 'Join the DRIVE network first, then create the convoy, so members can see each other live.') + '</div></div>' + (S.demo ? '' : '<button class="btn sm" data-act="netJoin">Join</button>') + '</div></div>';
       h += '<div class="sec"><button class="btn block startbtn" id="cvGo"><span class="dot"></span>Start convoy drive</button><p class="tiny dim3" style="text-align:center;margin:10px 0 0">Records your own drive, tagged with this convoy for a recap afterwards.</p></div>';
       if (c.mine) h += '<div class="sec" style="margin-bottom:30px"><button class="btn line block" id="cvDel" style="color:var(--red)">Delete convoy</button></div>';
       api.body.innerHTML = h + '</div>';
       api.body.querySelector('#cvCopy').onclick = () => D.copyText('Join my DRIVE convoy "' + c.name + '"' + (c.when ? ' on ' + D.f2.dayS(c.when) + ' at ' + D.f2.timeS(c.when) : '') + '. Code: ' + c.code);
       api.body.querySelector('#cvGo').onclick = () => { D.ui.popAll(); D.go('drive'); D.drive.startConvoy(c); };
-      const del = api.body.querySelector('#cvDel'); if (del) del.onclick = () => D.confirmSheet({ title: 'Delete convoy?', body: 'Drives you recorded with it are kept.', ok: 'Delete', danger: true }, () => { S.convoys = S.convoys.filter(x => x.id !== c.id); D.save(); api.close(); });
+      const shr = api.body.querySelector('#cvShr'); if (shr) shr.onclick = () => { S.social.shareFriends = !S.social.shareFriends; D.save(); api.refresh(); };
+      const del = api.body.querySelector('#cvDel'); if (del) del.onclick = () => D.confirmSheet({ title: 'Delete convoy?', body: 'Drives you recorded with it are kept.' + (c.sid ? ' It ends for every member.' : ''), ok: 'Delete', danger: true }, () => { if (c.sid && D.net.on()) D.net.rpc('convoy_leave', { cid: c.sid }).catch(() => { }); S.convoys = S.convoys.filter(x => x.id !== c.id); D.save(); api.close(); });
     } });
   }
 

@@ -2,13 +2,15 @@
 (function (D) {
   'use strict';
   const esc = s => D.esc(s);
-  const V = { M: null, built: false, layers: { roads: true, heat: false, places: true, meets: true }, route: null, dest: null, open: false, follow: false, mapBusy: false };
+  const V = { M: null, built: false, layers: { roads: true, heat: false, places: true, meets: true, drivers: true, reports: true }, route: null, dest: null, open: false, follow: false, mapBusy: false };
   let unsubGps = null, unsubRec = null, roadName = '', lastRev = 0;
 
   function build() {
     const el = D.$('#scr-drive');
     el.innerHTML = '<div class="mapwrap" id="dmap"></div>' +
       '<div class="mtop"><div class="gpsp" id="gpsP"><i></i><span>GPS off</span></div><span class="grow"></span><span id="demoF"></span></div>' +
+      '<button class="livechip" id="liveChip" data-act="netPage"></button>' +
+      '<button class="rbtn" id="mcRep" data-act="report" aria-label="Report police, crash or hazard">' + D.ic('report') + '</button>' +
       '<div class="mctl"><button id="mcLoc" aria-label="Show my location">' + D.ic('locate') + '</button><button id="mcN" aria-label="Reset north">' + D.ic('north') + '</button><button id="mcL" aria-label="Map layers">' + D.ic('layers') + '</button></div>' +
       '<div class="drawer" id="drw"><div class="dh" id="drwH"><div class="grab"></div><div id="drwPeek"></div></div><div class="db" id="drwB"></div></div>';
     V.built = true;
@@ -31,7 +33,7 @@
     catch (e) { D.err('map create', e); V.M = await D.mapview.create(host, { center, zoom, forceCanvas: true }); }
     V.M.onTap(onTap); V.M.onMove(k => { if (k === 'user') setFollow(false); if (k === 'rotate') { const n = D.$('#mcN svg'); if (n) n.style.transform = 'rotate(' + (-V.M.bearing()) + 'deg)'; } });
     V.mapBusy = false;
-    refreshLayers(); onGps(D.gps.state.last, D.gps.state);
+    refreshLayers(); onGps(D.gps.state.last, D.gps.state); if (D.social) D.social.push();
     if (!S.demo && S.seen.locOK && D.gps.capability().ok === true) D.gps.startPhone('map');
   }
   function setFollow(on) { V.follow = on; if (V.M) V.M.follow(on, D.rec.state.on); const b = D.$('#mcLoc'); if (b) b.classList.toggle('on', on); }
@@ -238,11 +240,11 @@
     const s = D.sheet({ title: 'Map' });
     const draw = () => {
       s.set('<div class="kick" style="margin-bottom:8px">STYLE</div><div class="seg" style="margin-bottom:8px">' + [['auto', 'Auto'], ['dark', 'Dark'], ['light', 'Light'], ['detail', 'Detailed']].map(([k, n]) => '<button class="' + (S.settings.mapStyle === k ? 'on' : '') + '" data-ms="' + k + '">' + n + '</button>').join('') + '</div><p class="tiny dim3" style="margin:0 0 18px">Satellite imagery needs a licensed imagery provider and is not included yet.</p>' +
-        '<div class="kick" style="margin-bottom:4px">LAYERS</div><div class="list plain">' + [['roads', 'My recorded roads', 'Every road you have driven with DRIVE'], ['heat', 'Exploration heatmap', 'Where you drive most'], ['places', 'Saved places', ''], ['meets', 'My car meets', 'Meets you have added']].map(([k, n, d]) => '<div class="li"><div class="grow"><div class="t">' + n + '</div>' + (d ? '<div class="s">' + d + '</div>' : '') + '</div>' + D.ui.toggle(L[k], 'data-l="' + k + '"') + '</div>').join('') +
-        '<div class="li"><div class="grow"><div class="t">Convoy members</div><div class="s">Only people who opt in to share during an active convoy. Requires DRIVE accounts (not live yet).</div></div><span class="badge">Soon</span></div></div>' +
+        '<div class="kick" style="margin-bottom:4px">LAYERS</div><div class="list plain">' + [['drivers', 'Drivers', 'Other DRIVE drivers who share their position'], ['reports', 'Road reports', 'Police, crashes, hazards, traffic and more'], ['roads', 'My recorded roads', 'Every road you have driven with DRIVE'], ['heat', 'Exploration heatmap', 'Where you drive most'], ['places', 'Saved places', ''], ['meets', 'My car meets', 'Meets you have added']].map(([k, n, d]) => '<div class="li"><div class="grow"><div class="t">' + n + '</div>' + (d ? '<div class="s">' + d + '</div>' : '') + '</div>' + D.ui.toggle(L[k], 'data-l="' + k + '"') + '</div>').join('') +
+        '</div><button class="btn ghost block" data-act="netPage" style="margin-top:12px">' + D.ic('users') + 'Live map &amp; sharing settings</button>' +
         (V.M ? '<p class="tiny dim3" style="margin-top:14px">' + esc(V.M.attribution || '') + '</p>' : ''));
       s.body.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { S.settings.mapStyle = b.dataset.ms; D.save(); V.M && V.M.setTheme(); draw(); });
-      s.body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { L[b.dataset.l] = !L[b.dataset.l]; refreshLayers(); draw(); });
+      s.body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { L[b.dataset.l] = !L[b.dataset.l]; refreshLayers(); D.social && D.social.push(); draw(); });
     };
     draw();
   }

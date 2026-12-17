@@ -14,7 +14,7 @@
       S.cars.forEach(c => {
         const b = D.st.currentBuild(c), odo = D.st.odometer(c), last = D.st.tripsFor(c.id)[0];
         h += '<button class="gcar" data-act="openCar" data-id="' + c.id + '">' + D.ui.carImg({ car: c, credit: true }) +
-          '<div class="meta"><div class="row sb"><div class="y">' + esc((c.year || '') + (c.nick ? ' · “' + c.nick + '”' : '')) + '</div>' + (c.id === S.active ? '<span class="badge acc">Current</span>' : '') + '</div><h3>' + esc(D.st.carName(c).replace(/^\d{4}\s/, '')) + '</h3>' +
+          '<div class="meta"><div class="row sb"><div class="y">' + esc((c.year || '') + (c.nick ? ' · “' + c.nick + '”' : '')) + '</div>' + (c.id === S.active ? '<span class="badge acc">Current</span>' : '') + '</div><h3>' + (D.verify.level(c) ? '<span style="float:right;margin-top:4px">' + D.verify.badge(D.verify.level(c), { icon: true }) + '</span>' : '') + '' + esc(D.st.carName(c).replace(/^\d{4}\s/, '')) + '</h3>' +
           '<div class="s">' + [odo != null ? D.fmt.n(odo) + ' mi' : null, b.name + ' build', (c.mods || []).length ? (c.mods.length + ' mod' + (c.mods.length > 1 ? 's' : '')) : null, last ? 'Last drive ' + D.f2.dayS(last.t0).toLowerCase() : null].filter(Boolean).map(esc).join(' · ') + '</div></div></button>';
       });
       h += '<button class="addcar" data-act="addCar"><span>' + D.ic('plus') + 'Add another vehicle</span></button>';
@@ -32,6 +32,8 @@
       h += '<div class="' + W + '">';
       h += '<div class="stats" style="--n:3;margin-top:18px"><div><b>' + (odo != null ? D.fmt.n(odo) : '—') + '<small>mi</small></b><span>Odometer' + (c.trackedMi ? ' · est.' : '') + '</span></div><div><b>' + D.fmt.dist(tt.dist) + '<small>' + D.fmt.du() + '</small></b><span>With DRIVE</span></div><div><b style="font-family:var(--ui);font-size:21px;font-weight:650;line-height:1.3">' + esc(b.name) + '</b><span>Current build</span></div></div>';
       h += '<div class="row" style="margin-top:18px;gap:8px;flex-wrap:wrap">' + (c.id !== S.active ? '<button class="btn sm" id="cAct">' + D.ic('check') + 'Make current</button>' : '<span class="badge acc" style="height:36px;padding:0 12px">Current vehicle</span>') + '<button class="btn sm ghost" id="cEdit">' + D.ic('edit') + 'Edit</button><button class="btn sm ghost" id="cShare">' + D.ic('share') + 'Build sheet</button></div>';
+      const vl = D.verify.level(c);
+      h += '<button class="verrow" id="cVer">' + (vl ? D.verify.badge(vl) : '<span class="vbadge l0">' + D.ic('seal') + '<b>Not verified</b></span>') + '<span class="grow dim small">' + (vl === 3 ? 'Owner verified by review' : vl === 2 ? 'VIN registered to you · verify ownership next' : vl === 1 ? 'VIN matches · register it to you next' : c.vin ? 'Check your VIN' : 'Add your VIN to prove this car is real') + '</span>' + D.ic('chev', 'chev') + '</button>';
       const P = c.photos || [];
       h += '<div class="sec"><div class="sech"><h2>Photos</h2>' + (P.length > 1 ? '<span class="dim small">Tap to set cover</span>' : '') + '</div><div class="gal">' + P.map((p, i) => '<img src="' + esc(p) + '" data-ph="' + i + '" alt="Photo ' + (i + 1) + '" style="' + ((c.hero || 0) === i ? 'outline:2px solid var(--ink);outline-offset:2px' : '') + '">').join('') + '<button class="addp" id="cPh" aria-label="Add photo">' + D.ic('camera') + '</button></div>' +
         (!P.length ? '<p class="tiny dim3" style="margin:10px 0 0">' + (D.PHOTOS && D.PHOTOS[c.vid] ? 'Showing a licensed reference photo of this model, not your car. ' + esc(D.ui.credit(c.vid)) + '. Add your own and it replaces this everywhere.' : 'Add a photo of your car. Until then DRIVE shows an illustration.') + '</p>' : '') + '</div>';
@@ -47,13 +49,14 @@
         row('Logged mods & service', spent ? D.fmt.money(spent) : '—') +
         row('Fuel', esc(c.fuel || f.fuel || '—')) +
         row('Plate', c.plate ? (S.privacy.hidePlate ? '<span class="dim">Hidden · private</span>' : esc(c.plate)) : '—') +
-        row('VIN', c.vin ? esc(c.vin.slice(0, 11)) + '••••••' : '—') + '</div>' +
+        row('VIN', c.vin ? esc(D.verify.mask(c.vin)) : '—') + '</div>' +
         (c.notes ? '<p class="small dim" style="margin:12px 2px 0">' + esc(c.notes) + '</p>' : '') + '</div>';
       h += '<div class="sec" style="margin-bottom:30px"><button class="btn line block" id="cDel" style="color:var(--red)">' + D.ic('trash') + 'Remove from garage</button></div></div>';
       api.body.innerHTML = h;
       const $ = s => api.body.querySelector(s);
-      if ($('#cAct')) $('#cAct').onclick = () => { S.active = c.id; D.save(); D.toast(esc(D.st.carName(c, true)) + ' is now your current vehicle', 'check'); api.refresh(); D.drive.refresh(); };
+      if ($('#cAct')) $('#cAct').onclick = () => { S.active = c.id; D.save(); D.toast(esc(D.st.carName(c, true)) + ' is now your current vehicle', 'check'); api.refresh(); D.drive.refresh(); if (D.net.on()) D.net.syncProfile().catch(() => { }); };
       $('#cEdit').onclick = () => editCar(c, api);
+      $('#cVer').onclick = () => D.verify.page(c);
       $('#cShare').onclick = () => shareBuild(c);
       $('#cPh').onclick = () => D.ui.pickImage(1600, url => { c.photos = (c.photos || []).concat(url); if (c.photos.length === 1) c.hero = 0; if (D.save(true) === false) { c.photos.pop(); D.toast('Not enough storage for another photo', 'warn'); } D.ach.check(); api.refresh(); });
       api.body.querySelectorAll('[data-ph]').forEach(im => im.onclick = () => photoSheet(c, +im.dataset.ph, api));
@@ -144,7 +147,7 @@
   function editCar(c, api) {
     const s = D.sheet({ title: 'Edit vehicle', full: true, html: detailsForm(c) + '<button class="btn block" id="eGo" style="margin:6px 0 10px">Save</button>' });
     bindDetails(s.body, c);
-    s.body.querySelector('#eGo').onclick = () => { readDetails(s.body, c); D.save(); s.close(); api && api.refresh(); D.refreshTab(); };
+    s.body.querySelector('#eGo').onclick = () => { readDetails(s.body, c); D.save(); s.close(); api && api.refresh(); D.refreshTab(); D.verify.autoCheck(c); if (D.net.on() && c.id === D.S.active) D.net.syncProfile().catch(() => { }); };
   }
   function detailsForm(c, fresh) {
     const v = D.st.carSpec(c), yrs = v ? v.yrs : null;
@@ -172,7 +175,7 @@
     const o = parseInt(g('#dOdo').value.replace(/[^\d]/g, ''), 10); if (isFinite(o) && (c.odo == null || o !== Math.round(D.st.odometer(c)))) { c.odo = o; c.trackedMi = 0; c.odoDate = Date.now(); }
     const mk = g('#dMod .on'); c.modStatus = mk ? mk.dataset.k : 'stock';
     c.purchase = { date: g('#dPd').value || null, price: parseFloat(g('#dPp').value.replace(/[^\d.]/g, '')) || null };
-    c.fuel = g('#dFuel').value.trim(); c.plate = g('#dPl').value.trim().toUpperCase(); c.vin = g('#dVin').value.trim().toUpperCase(); c.notes = g('#dNotes').value.trim();
+    c.fuel = g('#dFuel').value.trim(); c.plate = g('#dPl').value.trim().toUpperCase(); const nv = g('#dVin').value.trim().toUpperCase(); if (nv !== (c.vin || '')) { if (c.vinv && c.vinv.claimed && c.vinv.hash && D.net.on()) D.net.rpc('vin_release', { vhash: c.vinv.hash }).catch(() => { }); delete c.vinv; } c.vin = nv; c.notes = g('#dNotes').value.trim();
   }
   /* Offline VIN check: format, North American check digit, maker code and model-year code. It cannot identify trim. */
   const WMI = { WAU: 'Audi', WUA: 'Audi Sport', WBA: 'BMW', WBS: 'BMW M', WDD: 'Mercedes-Benz', W1K: 'Mercedes-Benz', WP0: 'Porsche', WP1: 'Porsche SUV', WVW: 'Volkswagen', WVG: 'Volkswagen SUV', '3VW': 'Volkswagen (Mexico)', JTD: 'Toyota', JTE: 'Toyota', JTN: 'Toyota', '4T1': 'Toyota (US)', '5TF': 'Toyota truck (US)', '2T3': 'Toyota (Canada)', JHM: 'Honda', '19X': 'Honda (US)', '2HG': 'Honda (Canada)', '1HG': 'Honda (US)', JM1: 'Mazda', JF1: 'Subaru', JF2: 'Subaru', JN1: 'Nissan', '1N4': 'Nissan (US)', KMH: 'Hyundai', KNA: 'Kia', KND: 'Kia', '1FA': 'Ford', '1FT': 'Ford truck', '1G1': 'Chevrolet', '1GC': 'Chevrolet truck', '1G6': 'Cadillac', '2C3': 'Chrysler/Dodge (Canada)', '1C4': 'Jeep/Chrysler', '5YJ': 'Tesla', '7SA': 'Tesla', '7FC': 'Rivian', YV1: 'Volvo', YV4: 'Volvo SUV', ZFF: 'Ferrari', ZHW: 'Lamborghini', SBM: 'McLaren', JTH: 'Lexus', JTJ: 'Lexus', '19U': 'Acura (US)', '58A': 'Lexus (US)' };
@@ -281,7 +284,7 @@
         c.builds[0].date = c.purchase.date || null;
         D.S.cars.push(c); if (!D.S.active || D.S.cars.length === 1) D.S.active = c.id;
         if (D.save(true) === false) { D.S.cars.pop(); D.toast('Storage is full. Try without a photo.', 'warn'); return; }
-        D.ach.check(); D.ui.popAll(); if (D.onCarAdded) D.onCarAdded(c); D.go('garage'); D.drive.refresh(); D.toast(esc(D.st.carName(c, true)) + ' added to your garage', 'check');
+        D.ach.check(); D.ui.popAll(); if (D.onCarAdded) D.onCarAdded(c); D.go('garage'); D.drive.refresh(); D.toast(esc(D.st.carName(c, true)) + ' added to your garage', 'check'); setTimeout(() => D.verify.autoCheck(c), 1200); if (D.net.on()) D.net.syncProfile().catch(() => { });
       };
     } });
   }
@@ -289,5 +292,5 @@
   D.on('openCar', t => carPage(t.dataset.id));
   D.on('addCar', () => addCar());
   D.on('addMod', t => { const c = D.st.car(t && t.dataset.id); if (!c) { addCar(); return; } modSheet(c, null, D.ui.stack.length ? D.ui.stack[D.ui.stack.length - 1] : null); });
-  D.garage = { render, carPage, addCar, best };
+  D.garage = { render, carPage, addCar, best, editCar };
 })(window.D);

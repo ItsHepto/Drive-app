@@ -21,6 +21,7 @@
       D.$('#app').hidden = false;
       D.drive.rebuild();
       go('drive');
+      D.net.start(); D.social.reset();
       if (!D.S.onboarded) D.onboard.welcome();
     } catch (e) { D.err('boot', e); D.$('#app').hidden = false; }
     const b = D.$('#boot'); if (b) { b.style.opacity = 0; setTimeout(() => b.remove(), 480); }
@@ -68,6 +69,7 @@
     applyTheme();
     D.drive.rebuild();
     go(D.curTab);
+    D.net.start(); D.social.reset();
     D.toast(on ? 'Demo mode · sample data, clearly labelled' : 'Demo mode off · your data', on ? 'play' : 'check', { ms: 2600 });
   }
 
