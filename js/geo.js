@@ -40,6 +40,7 @@
     return out;
   }
   function decode(str) {
+    str = typeof str === 'string' ? str : '';
     const pts = []; let i = 0, la = 0, lo = 0;
     while (i < str.length) {
       for (const k of [0, 1]) {

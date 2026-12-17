@@ -354,6 +354,9 @@
     }
     // owner corrections always shown as user-entered
     Object.keys(u).forEach(k => { const L = { hp: 'Power', tq: 'Torque', lb: 'Curb weight', z60: '0–60 mph' }[k]; if (L && !out.some(o => o.key === k && o.src === 'user')) add('Your entries', 'u' + k, L + ' (your figure)', u[k], { hp: 'hp', tq: 'lb-ft', lb: 'lb', z60: 's' }[k], 'user', 'user'); });
+    // engine / transmission picked by the owner from the generation's Wikipedia list
+    const us = u.srcs || {};
+    out.forEach(o => { if (o.src === 'user' && us[o.key] === 'wiki') { o.src = 'wiki'; o.note = 'You picked this from the ' + (cf && cf.gen ? D.genName(cf.gen.label) : 'generation') + '\'s engine and gearbox list on Wikipedia. It applies to the generation as a whole and isn\'t checked against your car.'; if (cf && cf.gen && cf.gen.url) o.url = cf.gen.url; } });
     return out;
   }
 
