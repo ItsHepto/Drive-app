@@ -175,12 +175,30 @@
     D.ui.push({ title: 'Your data', render: api => {
       const S = D.S, raw = JSON.stringify(S), kb = Math.round(raw.length / 1024);
       api.body.innerHTML = '<div class="' + W + '"><div class="list" style="margin-top:6px">' + row('Vehicles', S.cars.length) + row('Drives', S.trips.length) + row('Performance runs', S.perf.length) + row('Storage used', kb + ' KB') + row('Saved', S.demo ? 'Demo · memory only' : D.store.ok() ? 'On this device' : 'This session only') + '</div>' +
-        '<div class="sec"><button class="btn block" id="dEx">' + D.ic('copy') + 'Copy backup to clipboard</button><p class="tiny dim3" style="margin:8px 2px 0">Paste it into Notes or Files to keep a copy. Includes photos, so it can be large.</p></div>' +
-        '<div class="sec"><div class="field"><label>Restore from backup</label><textarea class="inp" id="dIm" rows="4" style="height:auto;padding:12px 14px;font-size:12px;font-family:ui-monospace,monospace" placeholder="Paste a DRIVE backup"></textarea></div><button class="btn ghost block" id="dImGo">Restore</button></div>' +
+        '<div class="sec"><button class="btn block" id="dFile">' + D.ic('share') + 'Save backup file</button><p class="tiny dim3" style="margin:8px 2px 0">Choose <b>Save to Files</b> and pick iCloud Drive. On a new phone or after reinstalling, restore it below. Includes your cars, photos, drives and runs.' + (S.lastBackup ? ' Last backup ' + new Date(S.lastBackup).toLocaleDateString() + '.' : '') + '</p></div>' +
+        '<div class="sec"><button class="btn ghost block" id="dPick">' + D.ic('upload') + 'Restore from backup file</button><input type="file" id="dFileIn" accept=".json,.drive,application/json,text/plain" hidden></div>' +
+        '<details class="more" style="margin-top:4px"><summary>Copy &amp; paste instead</summary><div class="sec"><button class="btn line block" id="dEx">' + D.ic('copy') + 'Copy backup to clipboard</button></div>' +
+        '<div class="sec"><div class="field"><label>Restore from pasted backup</label><textarea class="inp" id="dIm" rows="4" style="height:auto;padding:12px 14px;font-size:12px;font-family:ui-monospace,monospace" placeholder="Paste a DRIVE backup"></textarea></div><button class="btn ghost block" id="dImGo">Restore</button></div></details>' +
         '<div class="sec" style="margin-bottom:30px"><button class="btn line block" id="dWipe" style="color:var(--red)">' + D.ic('trash') + 'Delete all my data</button></div></div>';
       const g = x => api.body.querySelector(x);
       g('#dEx').onclick = () => { if (S.demo) { D.toast('Turn off demo mode to back up your own data', 'info'); return; } D.copyText(raw); };
-      g('#dImGo').onclick = () => { let o; try { o = JSON.parse(g('#dIm').value); } catch (e) { D.toast('That isn\'t a valid backup', 'warn'); return; } const m = D.store2.migrate(o); if (!m || !Array.isArray(m.cars)) { D.toast('That isn\'t a DRIVE backup', 'warn'); return; } D.confirmSheet({ title: 'Replace your data?', body: 'Your current vehicles, drives and runs on this device are replaced by the backup.', ok: 'Restore', danger: true }, () => { m.demo = false; D.store.save(m); D.boot(); }); };
+      const restore = text => { let o; try { o = JSON.parse(text); } catch (e) { D.toast('That isn\'t a valid backup', 'warn'); return; } const cells = typeof o._cells === 'string' ? o._cells : null; delete o._cells; const m = D.store2.migrate(o); if (!m || !Array.isArray(m.cars)) { D.toast('That isn\'t a DRIVE backup', 'warn'); return; } D.confirmSheet({ title: 'Replace your data?', body: 'Your current vehicles, drives and runs on this device are replaced by the backup (' + m.cars.length + ' vehicle' + (m.cars.length === 1 ? '' : 's') + ', ' + (m.trips || []).length + ' drives).', ok: 'Restore', danger: true }, () => { m.demo = false; D.store.save(m); if (cells) D.store2.addCells(cells.split(',').filter(Boolean)); D.boot(); }); };
+      g('#dImGo').onclick = () => restore(g('#dIm').value);
+      g('#dPick').onclick = () => g('#dFileIn').click();
+      g('#dFileIn').onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; f.text().then(restore, () => D.toast('Couldn\'t read that file', 'warn')); e.target.value = ''; };
+      g('#dFile').onclick = async () => {
+        if (S.demo) { D.toast('Turn off demo mode to back up your own data', 'info'); return; }
+        const o = JSON.parse(raw); o._cells = Array.from(D.store2.cells()).join(',');
+        const name = 'DRIVE-backup-' + new Date().toISOString().slice(0, 10) + '.json', blob = new Blob([JSON.stringify(o)], { type: 'application/json' });
+        const done = () => { S.lastBackup = Date.now(); D.save(); };
+        let file = null; try { file = new File([blob], name, { type: 'application/json' }); } catch (e) { }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: 'DRIVE backup' }); done(); D.toast('Backup saved', 'check'); }
+          catch (e) { if (e && e.name !== 'AbortError') D.toast('Couldn\'t open the share sheet', 'warn'); }
+          return;
+        }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); done(); D.toast('Backup downloaded', 'check');
+      };
       g('#dWipe').onclick = () => D.confirmSheet({ title: 'Delete everything?', body: 'Vehicles, photos, drives, runs, posts and settings on this device are erased. This cannot be undone.', ok: 'Delete all', danger: true }, () => { D.store.wipe(); D.store2.wipeCells(); D.boot(); });
     } });
   }
