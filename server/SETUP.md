@@ -11,6 +11,7 @@ DRIVE's live features need a small database. Supabase's free plan is enough. Eve
 1. Open `server/schema.sql` in the DRIVE repo on GitHub → tap **Raw** → long-press → **Select All** → **Copy**.
 2. In Supabase: **SQL Editor** → **New query** → paste → **Run**. It should say "Success. No rows returned".
    Already set up an earlier version? Run the whole file again: it's safe to re-run and upgrades in place.
+   **Update (live speed, drive time, streaks):** if your project was set up before this, run the whole file again once.
 
 ## 3. Allow sign-in without email
 **Authentication** → **Sign In / Providers** → turn on **Allow anonymous sign-ins** → **Save**.
@@ -37,6 +38,9 @@ Then **Profile → Live map & friends → Review owner verifications** shows the
 - Positions older than 2 minutes are never shown. To also delete old rows, run `select cleanup();` now and then, or schedule it with Supabase's **Cron** integration.
 - Privacy rules are enforced by the database, not just the app:
   - nearby positions are rounded to about 250 m;
+  - speed is stored only if the driver turns on "My speed, to friends"; it goes only to friends and convoy members, is hidden once it's 30 seconds old, and the app rounds it to 5 mph. There are no speed rankings;
+  - how long someone has been driving is shown only to friends and convoy members;
+  - daily streaks (days in a row with a recorded drive) are reported by each person's app and shown on their profile card;
   - exact positions go only to friends and convoy members;
   - nobody can read the location tables directly;
   - VINs are checked on the server: DRIVE's database decodes the VIN with NHTSA itself and compares it with the car. The app can't grant a badge;

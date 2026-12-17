@@ -26,6 +26,9 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- daily driving streak, reported by the user's app (consecutive days with a recorded drive; never speed)
+alter table public.profiles add column if not exists streak smallint not null default 0 check (streak between 0 and 3650);
+alter table public.profiles add column if not exists streak_on date;
 alter table public.profiles enable row level security;
 drop policy if exists "profiles readable" on public.profiles;
 create policy "profiles readable" on public.profiles for select to authenticated using (true);
@@ -105,9 +108,14 @@ create or replace function public.friend_remove(other uuid) returns void languag
   delete from friendships where a = least(auth.uid(), other) and b = greatest(auth.uid(), other)
 $$;
 
-create or replace function public.my_friends() returns table (id uuid, handle text, name text, avatar_url text, car_vid text, car_label text, verify_level smallint, status text, incoming boolean)
+-- a streak counts only while its last day is recent (allowing for time zones)
+create or replace function public.live_streak(n smallint, d date) returns smallint language sql immutable as $$
+  select case when d is not null and d >= current_date - 2 then coalesce(n, 0) else 0::smallint end
+$$;
+drop function if exists public.my_friends();
+create or replace function public.my_friends() returns table (id uuid, handle text, name text, avatar_url text, car_vid text, car_label text, verify_level smallint, status text, incoming boolean, streak smallint)
 language sql stable security definer set search_path = public as $$
-  select p.id, p.handle, p.name, p.avatar_url, p.car_vid, p.car_label, p.verify_level, f.status, (f.status = 'pending' and f.requested_by <> auth.uid())
+  select p.id, p.handle, p.name, p.avatar_url, p.car_vid, p.car_label, p.verify_level, f.status, (f.status = 'pending' and f.requested_by <> auth.uid()), live_streak(p.streak, p.streak_on)
   from friendships f join profiles p on p.id = case when f.a = auth.uid() then f.b else f.a end
   where auth.uid() in (f.a, f.b)
 $$;
@@ -184,21 +192,26 @@ create table if not exists public.live_public (
   lat double precision not null, lon double precision not null,
   updated_at timestamptz not null default now()
 );
+alter table public.live_precise add column if not exists started_at timestamptz;   -- when the current drive began (friends/convoy only)
 alter table public.live_precise enable row level security;
 alter table public.live_public enable row level security;
 create index if not exists live_public_geo on public.live_public (lat, lon);
 create index if not exists live_precise_geo on public.live_precise (lat, lon);
 
 -- share_public: show me to anyone nearby (approximate). share_friends: exact position to friends + convoy members.
-create or replace function public.live_update(plat double precision, plon double precision, phdg real, pspd real, share_public boolean, share_friends boolean)
+-- pspd is only sent when the driver chose to show their speed to friends; it is never stored for strangers.
+drop function if exists public.live_update(double precision, double precision, real, real, boolean, boolean);
+create or replace function public.live_update(plat double precision, plon double precision, phdg real, pspd real, share_public boolean, share_friends boolean, pstart timestamptz default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); g double precision := 0.0025;
+  st timestamptz := case when pstart between now() - interval '24 hours' and now() + interval '1 minute' then pstart else now() end;
+  sp real := case when pspd between 0 and 120 then pspd else null end;
 begin
   if me is null then raise exception 'Not signed in'; end if;
   if plat not between -90 and 90 or plon not between -180 and 180 then raise exception 'Bad position'; end if;
   if share_friends then
-    insert into live_precise values (me, plat, plon, phdg, pspd, now())
-      on conflict (user_id) do update set lat = excluded.lat, lon = excluded.lon, hdg = excluded.hdg, spd = excluded.spd, updated_at = now();
+    insert into live_precise (user_id, lat, lon, hdg, spd, updated_at, started_at) values (me, plat, plon, phdg, sp, now(), st)
+      on conflict (user_id) do update set lat = excluded.lat, lon = excluded.lon, hdg = excluded.hdg, spd = excluded.spd, updated_at = now(), started_at = excluded.started_at;
   else delete from live_precise where user_id = me; end if;
   if share_public then
     insert into live_public values (me, round(plat / g) * g, round(plon / (g * 1.3)) * (g * 1.3), now())
@@ -211,25 +224,30 @@ create or replace function public.live_stop() returns void language sql security
 $$;
 
 -- Everyone you're allowed to see around a point. km is capped at 40.
+-- Speed and drive start time are returned only for friends/convoy members (and speed only if fresh); strangers get neither.
+drop function if exists public.nearby(double precision, double precision, double precision);
 create or replace function public.nearby(plat double precision, plon double precision, km double precision default 25)
 returns table (id uuid, handle text, name text, avatar_url text, car_vid text, car_label text, car_color text, verify_level smallint,
-               lat double precision, lon double precision, hdg real, precise boolean, friend boolean, updated_at timestamptz)
+               lat double precision, lon double precision, hdg real, precise boolean, friend boolean, updated_at timestamptz,
+               spd real, started_at timestamptz, streak smallint)
 language sql stable security definer set search_path = public as $$
   with box as (select least(km, 40) / 111.0 as dlat, least(km, 40) / (111.0 * greatest(cos(radians(plat)), 0.2)) as dlon),
   exact as (
-    select l.user_id, l.lat, l.lon, l.hdg, l.updated_at, are_friends(auth.uid(), l.user_id) as fr
+    select l.user_id, l.lat, l.lon, l.hdg, l.updated_at, are_friends(auth.uid(), l.user_id) as fr,
+      case when l.updated_at > now() - interval '30 seconds' then l.spd end as spd, l.started_at
     from live_precise l, box where l.user_id <> auth.uid() and l.updated_at > now() - interval '2 minutes'
       and abs(l.lat - plat) < box.dlat and abs(l.lon - plon) < box.dlon
       and (are_friends(auth.uid(), l.user_id) or share_convoy(auth.uid(), l.user_id))
   ),
   approx as (
-    select l.user_id, l.lat, l.lon, null::real as hdg, l.updated_at, false as fr
+    select l.user_id, l.lat, l.lon, null::real as hdg, l.updated_at, false as fr, null::real as spd, null::timestamptz as started_at
     from live_public l, box where l.user_id <> auth.uid() and l.updated_at > now() - interval '2 minutes'
       and abs(l.lat - plat) < box.dlat and abs(l.lon - plon) < box.dlon
       and not exists (select 1 from exact e where e.user_id = l.user_id)
   ),
   allp as (select *, true as pr from exact union all select *, false from approx)
-  select p.id, p.handle, p.name, p.avatar_url, p.car_vid, p.car_label, p.car_color, p.verify_level, a.lat, a.lon, a.hdg, a.pr, a.fr, a.updated_at
+  select p.id, p.handle, p.name, p.avatar_url, p.car_vid, p.car_label, p.car_color, p.verify_level, a.lat, a.lon, a.hdg, a.pr, a.fr, a.updated_at,
+         a.spd, a.started_at, live_streak(p.streak, p.streak_on)
   from allp a join profiles p on p.id = a.user_id
   where auth.uid() is not null
   limit 200

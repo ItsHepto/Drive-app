@@ -101,6 +101,7 @@
     let h = '<div class="pp-hero">' + (car ? D.ui.carImg({ car, eager: true }) : '<div class="ph-img art"></div>') + '</div>';
     h += '<div class="pp-id">' + D.ui.avatar(pr.name || 'Driver', pr.photo, 'lg') + '<div class="grow"><h1>' + esc(pr.name || 'Your passport') + (car && D.verify.level(car) ? ' ' + D.verify.badge(D.verify.level(car), { icon: true }) : '') + '</h1><div class="dim small">' + esc([pr.handle ? '@' + pr.handle : null, car ? 'Drives ' + (/^[aeiou]/i.test(D.st.carName(car, true)) ? 'an ' : 'a ') + D.st.carName(car, true) : null].filter(Boolean).join(' · ')) + '</div></div><button class="ibtn" id="ppEdit" aria-label="Edit profile">' + D.ic('edit') + '</button></div>';
     h += '<div class="' + W + '">' + (S.demo ? '<div style="margin-top:14px"><span class="demo-flag">DEMO PROFILE</span></div>' : '') + (pr.bio ? '<p class="dim" style="margin:14px 0 0">' + esc(pr.bio) + '</p>' : '');
+    h += D.ui.streakCard(D.ach.streak());
     h += '<div class="stats" style="--n:3;margin-top:22px"><div><b>' + D.fmt.dist(tt.dist) + '<small>' + D.fmt.du() + '</small></b><span>Recorded</span></div><div><b>' + tt.trips + '</b><span>Drives</span></div><div><b>' + D.fmt.dist(tt.newDist) + '<small>' + D.fmt.du() + '</small></b><span>Roads explored</span></div></div>';
     h += '<div class="stats" style="--n:3;margin-top:16px"><div><b>' + S.cars.length + '</b><span>In garage</span></div><div><b>' + X.convoys + '</b><span>Convoys</span></div><div><b style="font-family:var(--ui);font-size:19px;line-height:1.4">' + esc(pr.favBrand || (car ? D.st.factory(car).make : '—')) + '</b><span>Favorite brand</span></div></div>';
     // recaps
@@ -121,7 +122,7 @@
     el.querySelector('#ppDemo').onclick = () => D.setDemo(!S.demo);
     el.querySelectorAll('[data-recap]').forEach(b => b.onclick = () => b.dataset.recap === 'year' ? yearPage(now.getFullYear()) : monthSheet());
   }
-  const MSI = { 'first-drive': 'drive', 'ten-drives': 'route', '100mi': 'road', '1000mi': 'globe', 'roads-25': 'world', climb: 'mountain', garage: 'car', photo: 'camera', 'first-mod': 'wrench', maint: 'check', 'first-run': 'timer', convoy: 'convoy', meet: 'meet' };
+  const MSI = { 'first-drive': 'drive', 'ten-drives': 'route', '100mi': 'road', '1000mi': 'globe', 'roads-25': 'world', climb: 'mountain', garage: 'car', photo: 'camera', 'first-mod': 'wrench', maint: 'check', 'first-run': 'timer', convoy: 'convoy', meet: 'meet', 'streak-3': 'flame', 'streak-7': 'flame', 'streak-30': 'flame' };
   function fmtGoal(id, v) { if (id === 'climb') return D.f2.elevS(v); if (/mi|roads/.test(id)) return D.fmt.n(Math.floor(v)); return Math.floor(v); }
   const mi = (i, t, s, act) => '<button class="li" data-act="' + act + '"><div class="lic">' + D.ic(i) + '</div><div class="grow"><div class="t">' + t + '</div><div class="s">' + s + '</div></div>' + D.ic('chev', 'chev') + '</button>';
   function monthSheet() {

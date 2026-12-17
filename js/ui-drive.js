@@ -112,7 +112,7 @@
       const days = []; const d0 = new Date(); d0.setHours(0, 0, 0, 0);
       for (let i = 6; i >= 0; i--) { const s = d0.getTime() - i * 864e5, e = s + 864e5; days.push({ l: new Date(s).toLocaleDateString('en-US', { weekday: 'narrow' }), v: S.trips.filter(t => t.t0 >= s && t.t0 < e).reduce((a, t) => a + t.dist, 0) }); }
       const mx = Math.max(1, ...days.map(x => x.v));
-      h += '<div class="sec" style="margin-top:20px"><div class="sech"><h2>This week</h2><button class="lnk" data-act="allTrips">History</button></div><div class="stats" style="--n:3"><div><b>' + D.fmt.dist(tw.dist) + '<small>' + D.fmt.du() + '</small></b><span>Driven</span></div><div><b>' + wk.length + '</b><span>Drives</span></div><div><b>' + D.fmt.dist(tw.newDist) + '<small>' + D.fmt.du() + '</small></b><span>New roads</span></div></div>' +
+      h += '<div class="sec" style="margin-top:20px"><div class="sech"><h2>This week</h2><button class="lnk" data-act="allTrips">History</button></div>' + D.ui.streakCard(D.ach.streak(), true) + '<div class="stats" style="--n:3"><div><b>' + D.fmt.dist(tw.dist) + '<small>' + D.fmt.du() + '</small></b><span>Driven</span></div><div><b>' + wk.length + '</b><span>Drives</span></div><div><b>' + D.fmt.dist(tw.newDist) + '<small>' + D.fmt.du() + '</small></b><span>New roads</span></div></div>' +
         '<div class="wk" style="margin-top:16px">' + days.map((x, i) => '<div><i class="' + (i === 6 ? 'on' : '') + '" style="height:' + Math.max(4, x.v / mx * 46) + 'px"></i><span>' + x.l + '</span></div>').join('') + '</div></div>';
       const t = S.trips[0];
       h += '<div class="sec"><div class="sech"><h2>Last drive</h2></div>' + tripRow(t) + '</div>';

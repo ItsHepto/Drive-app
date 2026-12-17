@@ -46,15 +46,20 @@
     return D.gps.state.last;
   }
 
+  /* friends' live stats: speed only if they chose to share it (rounded to 5), how long they've been driving, daily streak */
+  const spdTxt = d => { if (d.spd == null || !d.precise) return null; const v = D.fmt.spd(d.spd); return v < 3 ? 'Stopped' : Math.round(v / 5) * 5 + ' ' + D.fmt.su(); };
+  const durTxt = d => { if (!d.started_at || !d.precise) return null; const m = Math.max(0, Math.round((Date.now() - Date.parse(d.started_at)) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+  const stk = n => n > 1 ? '<span class="fstk">' + D.ic('flame') + n + '</span>' : '';
+
   /* ---------------- map markers ---------------- */
   function avatarHtml(name, url) { return url ? '<img src="' + esc(url) + '" alt="" loading="lazy">' : '<i>' + esc((name || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()) + '</i>'; }
   function push() {
     const V = D.drive && D.drive.V; if (!V || !V.M || !V.M.setMarkers) return;
     const S = D.S, out = [];
     if (V.layers.drivers !== false && SS().showDrivers) L.drivers.forEach(d => {
-      const car = d.car_label ? d.car_label.replace(/^\d{4}\s/, '') : '';
+      const car = d.car_label ? d.car_label.replace(/^\d{4}\s/, '') : ''; let sp;
       out.push({ id: 'd-' + d.id, lat: d.lat, lon: d.lon, z: d.friend ? 30 : 20, cls: 'mk-dv' + (d.friend ? ' fr' : '') + (d.precise ? '' : ' apx') + (d.demo ? ' demo' : ''),
-        html: '<div class="dv">' + (d.precise && d.hdg != null ? '<b class="hd" style="transform:rotate(' + Math.round(d.hdg) + 'deg)"></b>' : '') + '<div class="av">' + avatarHtml(d.name, d.avatar_url) + '</div>' + (d.verify_level >= 2 ? '<span class="vs">' + D.verify.seal({ owner: d.verify_level >= 3 }) + '</span>' : '') + '</div><div class="dvl">' + esc((d.name || d.handle || 'Driver').split(' ')[0]) + (car ? '<small>' + esc(car) + '</small>' : '') + '</div>',
+        html: '<div class="dv">' + (d.precise && d.hdg != null ? '<b class="hd" style="transform:rotate(' + Math.round(d.hdg) + 'deg)"></b>' : '') + '<div class="av">' + avatarHtml(d.name, d.avatar_url) + '</div>' + (d.verify_level >= 2 ? '<span class="vs">' + D.verify.seal({ owner: d.verify_level >= 3 }) + '</span>' : '') + '</div><div class="dvl">' + esc((d.name || d.handle || 'Driver').split(' ')[0]) + ((sp = spdTxt(d)) || car ? '<small>' + (sp ? '<em>' + esc(sp) + '</em>' + (car ? ' · ' : '') : '') + esc(car) + '</small>' : '') + '</div>',
         onTap: () => driverCard(d) });
     });
     if (V.layers.reports !== false && SS().showReports) L.reports.forEach(r => {
@@ -84,7 +89,7 @@
     if (Date.now() - L.pubAt < 5000) return; L.pubAt = Date.now();
     const home = inHome(f);
     if (home) { if (L.sharing) { L.sharing = false; try { await D.net.rpc('live_stop'); } catch (e) { } chip(); } return; }
-    try { await D.net.rpc('live_update', { plat: f.lat, plon: f.lon, phdg: f.spd > 1.5 && f.hdg != null ? f.hdg : null, pspd: null, share_public: !!s.sharePublic, share_friends: !!s.shareFriends }); if (!L.sharing) { L.sharing = true; chip(); } }
+    try { await D.net.rpc('live_update', { plat: f.lat, plon: f.lon, phdg: f.spd > 1.5 && f.hdg != null ? f.hdg : null, pspd: s.shareSpeed && s.shareFriends && f.spd != null && f.spd >= 0 ? Math.round(f.spd * 10) / 10 : null, pstart: new Date(D.rec.state.t0 || Date.now()).toISOString(), share_public: !!s.sharePublic, share_friends: !!s.shareFriends }); if (!L.sharing) { L.sharing = true; chip(); } }
     catch (e) { D.err('live publish', e); }
   }
   async function stopSharing() { if (!L.sharing) return; L.sharing = false; chip(); try { await D.net.rpc('live_stop'); } catch (e) { } }
@@ -188,6 +193,7 @@
       '<div class="who"><div class="av lg">' + avatarHtml(d.name, d.avatar_url) + '</div><div class="grow"><h2>' + esc(d.name || d.handle) + (d.demo ? ' <span class="badge demo">DEMO</span>' : '') + '</h2><div class="dim small">' + esc('@' + d.handle) + '</div></div></div>' +
       '<div class="dcar"><b>' + esc(d.car_label || 'Car not shared') + '</b>' + (d.verify_level >= 2 ? D.verify.badge(d.verify_level, { tap: true }) : '<span class="unv" data-vx="0" role="button">Unverified</span>') + '</div>' +
       '<div class="dim small" style="margin-top:8px">' + (d.precise ? D.ic('pin') + (d.friend ? 'Friend' : 'Convoy') + ' · exact position' : D.ic('pin') + 'Approximate position (within ~250 m)') + ' · updated ' + (ago < 60 ? ago + ' s ago' : Math.round(ago / 60) + ' min ago') + '</div>' +
+      (d.precise ? '<div class="dstats"><div><b>' + esc(spdTxt(d) || '—') + '</b><span>' + (spdTxt(d) ? 'Speed now' : 'Speed not shared') + '</span></div><div><b>' + esc(durTxt(d) || '—') + '</b><span>Driving for</span></div><div class="' + (d.streak > 1 ? 'hot' : '') + '"><b>' + (d.streak || 0) + '<small>' + (d.streak === 1 ? 'day' : 'days') + '</small></b><span>Streak</span></div></div>' : d.streak > 1 ? '<div class="dim small" style="margin-top:6px">' + stk(d.streak) + ' day streak</div>' : '') +
       '<div class="g2" style="margin-top:16px">' + (d.friend ? '<button class="btn ghost" disabled>' + D.ic('check') + 'Friends</button>' : '<button class="btn" id="dFr">' + D.ic('plus') + 'Add friend</button>') + '<button class="btn ghost" id="dHide">' + D.ic('eye') + 'Hide</button></div></div>' });
     const fr = s.body.querySelector('#dFr'); if (fr) fr.onclick = async () => {
       if (m === 'demo') { D.toast('Demo driver · friend requests need the DRIVE network', 'info'); return; }
@@ -219,7 +225,7 @@
       const pts = c.e.pts, j = Math.min(pts.length - 2, Math.floor(c.s * (pts.length - 1))), q = pts[j], q2 = pts[j + 1];
       const ll = D.demo.toLL(q[0], q[1]), ll2 = D.demo.toLL(q2[0], q2[1]);
       const hdg = c.dir > 0 ? D.geo.bearing(ll, ll2) : D.geo.bearing(ll2, ll);
-      return { id: 'demo-' + c.p.id, demo: true, handle: c.p.id + '.drives', name: c.p.name, car_vid: c.p.car, car_label: c.p.carName, verify_level: c.lvl, lat: ll.lat, lon: ll.lon, hdg, precise: c.friend, friend: c.friend, t: now - (i * 7000) % 40000 };
+      return { id: 'demo-' + c.p.id, demo: true, handle: c.p.id + '.drives', name: c.p.name, car_vid: c.p.car, car_label: c.p.carName, verify_level: c.lvl, lat: ll.lat, lon: ll.lon, hdg, precise: c.friend, friend: c.friend, t: now - (i * 7000) % 40000, spd: c.friend && i === 0 ? 14 + 4 * Math.sin(now / 9000) : null, started_at: c.friend ? new Date(c.t0 || (c.t0 = now - (11 + i * 23) * 60000)).toISOString() : null, streak: [9, 4, 0, 2, 1, 13, 0][i % 7] };
     }).filter(d => !(SS().blocked || []).includes(d.id));
     L.reports = L.demoReports;
   }
@@ -230,7 +236,7 @@
     const s = D.sheet({ title: 'Join the live map', full: true, html: '<p class="dim" style="margin-top:0">See drivers and road reports around you, add friends, and drive together. Creating your DRIVE account needs no email; it lives on this phone.</p>' +
       '<div class="kick" style="margin:18px 0 8px">WHILE YOU\'RE DRIVING, WHO CAN SEE YOU?</div><div class="opts">' +
       [['all', 'Nearby drivers + friends', 'Everyone nearby sees your name, photo and car at an approximate spot (about 250 m). Friends and convoy members see exactly where you are.'], ['friends', 'Friends and convoys only', 'Only people you\'ve added, or who are in your convoy, see you on the map.'], ['none', 'Nobody', 'You can still see others and send reports.']].map(o => '<button class="opt" data-o="' + o[0] + '"><b>' + o[1] + '</b><span>' + o[2] + '</span></button>').join('') + '</div>' +
-      '<div class="note" style="margin:16px 0">' + D.ic('shield') + '<span>You only appear while a drive is recording, never inside your home zone, and you disappear the moment you finish. Your speed is never shared. Change this any time.</span></div><button class="btn block" id="jGo" disabled>Join</button>' });
+      '<div class="note" style="margin:16px 0">' + D.ic('shield') + '<span>You only appear while a drive is recording, never inside your home zone, and you disappear the moment you finish. Your speed is never shared unless you turn it on for friends. Change this any time.</span></div><button class="btn block" id="jGo" disabled>Join</button>' });
     s.body.querySelectorAll('.opt').forEach(b => b.onclick = () => { pick = b.dataset.o; s.body.querySelectorAll('.opt').forEach(x => x.classList.toggle('on', x === b)); s.body.querySelector('#jGo').disabled = false; });
     s.body.querySelector('#jGo').onclick = async e => {
       const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Joining…';
@@ -246,7 +252,7 @@
       h += '<div class="card" style="padding:14px;display:flex;gap:12px;align-items:center"><span class="netdot ' + st + '"></span><div class="grow"><b>' + esc(D.net.label()) + '</b><div class="dim small">' + esc(statusText(st)) + '</div></div>' + (st === 'signedout' ? '<button class="btn sm" id="nJoin">Join</button>' : '') + '</div>';
       if (st === 'on' && P) h += '<div class="list" style="margin-top:12px"><div class="li"><div class="grow dim">Username</div><div class="v" style="color:var(--ink)">@' + esc(P.handle) + '</div></div><div class="li"><div class="grow dim">Badge</div><div class="v">' + (D.verify.badge(P.verify_level, { tap: true }) || '<span class="dim">None yet</span>') + '</div></div></div>';
       h += '<div class="kick" style="margin:22px 0 8px">WHILE DRIVING, SHOW ME TO</div><div class="list">' +
-        trow('Nearby drivers', 'Approximate position (~250 m), name, photo and car', 'sharePublic') + trow('Friends and convoys', 'Exact position and heading', 'shareFriends') + '</div>' +
+        trow('Nearby drivers', 'Approximate position (~250 m), name, photo and car', 'sharePublic') + trow('Friends and convoys', 'Exact position, heading and how long you\'ve been driving', 'shareFriends') + trow('My speed, to friends', 'Rounded to 5 ' + D.fmt.su() + '. Never shown to strangers, never ranked', 'shareSpeed') + '</div>' +
         '<div class="kick" style="margin:22px 0 8px">ON MY MAP</div><div class="list">' + trow('Other drivers', null, 'showDrivers') + trow('Road reports', 'Police, crashes, hazards, traffic…', 'showReports') + trow('Alerts ahead', 'Banner when a report is on the road ahead', 'alerts') + trow('Report without my name', null, 'anonReports') + '</div>';
       if ((s.blocked || []).length) h += '<button class="lnk" id="nUnb" style="margin-top:10px">Unhide ' + s.blocked.length + ' hidden driver' + (s.blocked.length > 1 ? 's' : '') + '</button>';
       if (st === 'on') {
@@ -269,7 +275,7 @@
       if (st === 'on') {
         try {
           const fr = await D.net.rpc('my_friends'); const el = $('#nFr'); if (!el) return;
-          el.innerHTML = !fr.length ? '<p class="dim small">No friends yet. Add someone by username, or tap a driver on the map.</p>' : '<div class="list">' + fr.map(f => '<div class="li"><div class="av sm">' + avatarHtml(f.name, f.avatar_url) + '</div><div class="grow"><b>' + esc(f.name || f.handle) + '</b> ' + D.verify.badge(f.verify_level, { icon: true, tap: true }) + '<div class="dim small">@' + esc(f.handle) + (f.car_label ? ' · ' + esc(f.car_label) : '') + '</div></div>' + (f.incoming ? '<button class="btn sm" data-acc="' + f.id + '">Accept</button>' : f.status === 'pending' ? '<span class="dim small">Pending</span>' : '<button class="ibtn sm" data-rm="' + f.id + '" aria-label="Remove friend">' + D.ic('close') + '</button>') + '</div>').join('') + '</div>';
+          el.innerHTML = !fr.length ? '<p class="dim small">No friends yet. Add someone by username, or tap a driver on the map.</p>' : '<div class="list">' + fr.map(f => '<div class="li"><div class="av sm">' + avatarHtml(f.name, f.avatar_url) + '</div><div class="grow"><b>' + esc(f.name || f.handle) + '</b> ' + D.verify.badge(f.verify_level, { icon: true, tap: true }) + stk(f.streak) + '<div class="dim small">@' + esc(f.handle) + (f.car_label ? ' · ' + esc(f.car_label) : '') + '</div></div>' + (f.incoming ? '<button class="btn sm" data-acc="' + f.id + '">Accept</button>' : f.status === 'pending' ? '<span class="dim small">Pending</span>' : '<button class="ibtn sm" data-rm="' + f.id + '" aria-label="Remove friend">' + D.ic('close') + '</button>') + '</div>').join('') + '</div>';
           el.querySelectorAll('[data-acc]').forEach(b => b.onclick = async () => { await D.net.rpc('friend_respond', { other: b.dataset.acc, accept: true }); api.refresh(); });
           el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => D.confirmSheet({ title: 'Remove friend?', body: 'They\'ll stop seeing your exact position.', ok: 'Remove', danger: true }, async () => { await D.net.rpc('friend_remove', { other: b.dataset.rm }); api.refresh(); }));
         } catch (e) { const el = $('#nFr'); if (el) el.innerHTML = '<p class="dim small">' + esc(e.message) + '</p>'; }
@@ -296,7 +302,7 @@
   }
   function reset() { demoCars = null; L.drivers = []; L.reports = []; L.alerted = {}; L.asked = {}; L.at = 0; loop(); poll(true); }
   D.gps.subscribe(onFix);
-  D.rec.on(() => { if (!D.rec.state.on) stopSharing(); });
+  D.rec.on(() => { if (!D.rec.state.on) { stopSharing(); if (D.net.on() && !D.S.demo) setTimeout(() => D.net.syncProfile().catch(() => { }), 1500); } });
   D.net.subscribe(() => { chip(); if (D.net.on()) poll(true); });
   D.on('report', reportSheet);
   D.on('netPage', netPage);

@@ -8,7 +8,7 @@
       profile: { name: '', handle: '', photo: null, bio: '', favBrand: null, home: '' },
       settings: { units: 'imperial', powerU: 'auto', torqueU: 'auto', weightU: 'auto', econU: 'auto', theme: 'dark', mapStyle: 'auto', cockpit: 'graphite', autoPause: true, wakeLock: true, geocode: false, analytics: false, haptics: true, sound: true, rollout: false },
       privacy: { privateProfile: true, hidePlate: true, homeZone: { on: true, r: 400, lat: null, lon: null }, shareRoutes: false, convoyShare: false },
-      social: { showDrivers: true, showReports: true, sharePublic: false, shareFriends: true, anonReports: false, alerts: true, blocked: [] }, net: { joined: false }, reportsLocal: [],
+      social: { showDrivers: true, showReports: true, sharePublic: false, shareFriends: true, shareSpeed: false, anonReports: false, alerts: true, blocked: [] }, net: { joined: false }, reportsLocal: [],
       cars: [], active: null,
       trips: [], perf: [], places: { saved: [], meets: [] }, convoys: [], posts: [], follows: [],
       goals: {}, miles: {}, seen: {}, analytics: { events: [], funnel: {} }
@@ -88,17 +88,33 @@
     { id: 'maint', t: 'Looked after', d: 'Log a maintenance record', test: X => X.maint >= 1 },
     { id: 'first-run', t: 'First timed run', d: 'Record a closed-course performance run', test: X => X.runs >= 1 },
     { id: 'convoy', t: 'Convoy', d: 'Complete a convoy drive', test: X => X.convoys >= 1 },
-    { id: 'meet', t: 'Meet regular', d: 'Save 3 car meets', test: X => X.meets >= 3, goal: X => [X.meets, 3] }
+    { id: 'meet', t: 'Meet regular', d: 'Save 3 car meets', test: X => X.meets >= 3, goal: X => [X.meets, 3] },
+    { id: 'streak-3', t: 'On a roll', d: 'Drive 3 days in a row', test: X => X.streak >= 3, goal: X => [X.streak, 3] },
+    { id: 'streak-7', t: 'Week streak', d: 'Drive 7 days in a row', test: X => X.streak >= 7, goal: X => [X.streak, 7] },
+    { id: 'streak-30', t: 'Every day', d: 'Drive 30 days in a row', test: X => X.streak >= 30, goal: X => [X.streak, 30] }
   ];
+  /* ---------- daily streak: consecutive local days with a real recorded drive (≥ 0.5 mi). Never speed-based. ---------- */
+  const dayIdx = t => { const d = new Date(t); d.setHours(12, 0, 0, 0); return Math.floor(d.getTime() / 864e5); };
+  const isoDay = i => { const d = new Date(i * 864e5); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); };
+  function streak() {
+    const days = new Set(D.S.trips.filter(t => t.dist >= 800 && (D.S.demo || !/demo/.test(t.src || ''))).map(t => dayIdx(t.t0)));
+    const today = dayIdx(Date.now()), on = days.has(today);
+    let cur = 0, d = on ? today : today - 1; while (days.has(d)) { cur++; d--; }
+    let best = 0, run = 0, prev = null; Array.from(days).sort((a, b) => a - b).forEach(x => { run = prev === x - 1 ? run + 1 : 1; prev = x; if (run > best) best = run; });
+    const last = cur ? (on ? today : today - 1) : null;
+    return { cur, best, today: on, atRisk: cur > 0 && !on, last: last == null ? null : isoDay(last), week: Array.from({ length: 7 }, (_, i) => days.has(today - 6 + i)) };
+  }
   function msStats() {
     const S = D.S, tt = totals();
-    return { trips: S.trips.length, mi: tt.dist / 1609.344, newMi: tt.newDist / 1609.344, gain: tt.gain, cars: S.cars.length, photos: S.cars.reduce((a, c) => a + (c.photos || []).length, 0), mods: S.cars.reduce((a, c) => a + (c.mods || []).length, 0), maint: S.cars.reduce((a, c) => a + (c.maint || []).filter(m => m.done).length, 0), runs: S.perf.filter(p => p.src !== 'manual').length, convoys: S.trips.filter(t => t.convoy).length, meets: S.places.meets.length };
+    return { trips: S.trips.length, mi: tt.dist / 1609.344, newMi: tt.newDist / 1609.344, gain: tt.gain, cars: S.cars.length, photos: S.cars.reduce((a, c) => a + (c.photos || []).length, 0), mods: S.cars.reduce((a, c) => a + (c.mods || []).length, 0), maint: S.cars.reduce((a, c) => a + (c.maint || []).filter(m => m.done).length, 0), runs: S.perf.filter(p => p.src !== 'manual').length, convoys: S.trips.filter(t => t.convoy).length, meets: S.places.meets.length, streak: streak().best };
   }
   function check(quiet) {
     const S = D.S, X = msStats(); let got = [];
     MS.forEach(m => { if (!S.miles[m.id] && m.test(X)) { S.miles[m.id] = Date.now(); got.push(m); } });
     if (got.length) { D.save(); if (!quiet && !(D.rec && D.rec.state.on)) got.forEach(m => D.toast('Milestone · ' + D.esc(m.t), 'flag', { ms: 3200 })); }
+    const k = streak();
+    if (k.today && S.seen.streakDay !== k.last) { S.seen.streakDay = k.last; D.save(); if (!quiet && k.cur >= 2 && !(D.rec && D.rec.state.on)) setTimeout(() => D.toast(k.cur + '-day streak', 'flame', { ms: 3000 }), got.length ? 3400 : 0); }
     return got;
   }
-  D.ach = { MS, check, stats: msStats };
+  D.ach = { MS, check, stats: msStats, streak };
 })(window.D);

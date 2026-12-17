@@ -764,3 +764,30 @@ html[data-app-theme=light] .ph-img .sil[data-l]{background:color-mix(in srgb,var
 
 /* representative photos: keep the car, not the sky, when a 4:3 photo is cropped to a wider frame */
 .ph-img.rep img{object-position:50% 62%}
+
+/* daily streak */
+.streak{display:flex;align-items:center;gap:12px;margin-top:18px;padding:14px;border-radius:18px;background:var(--s1);border:1px solid var(--line)}
+.streak.cmp{margin:0 0 14px;padding:12px}
+.streak .skf{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:rgba(127,127,127,.14);color:var(--ink2)}
+.streak .skf svg{width:22px;height:22px}
+.streak.hot .skf{background:linear-gradient(160deg,#ff9f2e,#ff4d2e);color:#fff}
+.streak .grow{min-width:0}
+.streak b{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.streak .grow span{display:block;font-size:12.5px;color:var(--ink2);margin-top:2px;line-height:1.3}
+.streak.risk .grow span{color:#ff9f2e}
+.skd{display:flex;gap:5px;flex:none}
+.skd span{display:flex;flex-direction:column;align-items:center;gap:4px}
+.skd i{width:10px;height:10px;border-radius:50%;background:rgba(127,127,127,.25)}
+.skd .on i{background:#ff7a2e}
+.skd .td i{box-shadow:0 0 0 2px var(--s1),0 0 0 3.5px rgba(127,127,127,.5)}
+.skd small{font-size:9.5px;color:var(--ink3);font-weight:600}
+@media (max-width:360px){.skd small{display:none}.skd{gap:4px}}
+.dstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.dstats div{padding:10px 8px;border-radius:14px;background:rgba(127,127,127,.1);text-align:center}
+.dstats b{display:block;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.dstats b small{font-size:11px;font-weight:600;margin-left:2px;color:var(--ink2)}
+.dstats span{display:block;font-size:11px;color:var(--ink2);margin-top:2px}
+.dstats .hot b{color:#ff7a2e}
+.dvl em{font-style:normal;font-weight:700;color:var(--ink)}
+.fstk{display:inline-flex;align-items:center;gap:2px;color:#ff7a2e;font-weight:700;font-size:12px;margin-left:4px;vertical-align:middle}
+.fstk svg{width:13px;height:13px}

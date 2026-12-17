@@ -74,10 +74,11 @@
   /* ---- profile sync ---- */
   function slug(s) { return (s || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 24); }
   function localProfile() {
-    const S = D.S, p = S.profile, c = D.st.car(), v = c && D.st.carSpec(c);
+    const S = D.S, p = S.profile, c = D.st.car(), v = c && D.st.carSpec(c), k = D.ach.streak();
     return {
       handle: slug(p.handle) || null, name: (p.name || '').slice(0, 40) || null,
-      car_vid: c ? (c.vid || null) : null, car_label: c ? D.st.carName(c).slice(0, 80) : null, car_color: c ? (c.colorHex || null) : null
+      car_vid: c ? (c.vid || null) : null, car_label: c ? D.st.carName(c).slice(0, 80) : null, car_color: c ? (c.colorHex || null) : null,
+      streak: k.cur, streak_on: k.last
     };
   }
   async function syncProfile() {
@@ -102,7 +103,7 @@
     if (sandboxed()) { set('sandbox'); return; }
     if (!(D.S.net && D.S.net.joined) || !sess) { set('signedout'); return; }
     set('connecting');
-    try { await token(); N.me = sess.uid; N.profile = await getProfile(); if (!N.profile) N.profile = await syncProfile(); set('on'); }
+    try { await token(); N.me = sess.uid; N.profile = await getProfile(); if (!N.profile || (N.profile.streak || 0) !== D.ach.streak().cur) N.profile = await syncProfile(); set('on'); }
     catch (e) { D.err('net start', e); set(sess ? 'error' : 'signedout', e.message); }
   }
   async function join() {

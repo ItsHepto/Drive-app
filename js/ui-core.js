@@ -201,5 +201,12 @@
   }
   function toggle(on, attrs) { return '<button class="tog' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" ' + (attrs || '') + '></button>'; }
 
-  D.ui = { push, pop, popAll, refreshPages, photoFor, carImg, imgFail, silHTML, silKind, logo, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
+  /* daily streak card (compact on the Drive tab) */
+  function streakCard(k, compact) {
+    const L = ['M', 'T', 'W', 'T', 'F', 'S', 'S'], d0 = new Date(); const lab = i => { const d = new Date(d0.getTime() - (6 - i) * 864e5); return L[(d.getDay() + 6) % 7]; };
+    const sub = k.today ? (k.cur > 1 ? 'Driven today. See you tomorrow.' : 'Driven today. Drive tomorrow to start a streak.') : k.cur ? 'Drive today to keep it going' : 'Record a drive (½ mi or more) to start one';
+    const dots = '<div class="skd">' + k.week.map((on, i) => '<span class="' + (on ? 'on' : '') + (i === 6 ? ' td' : '') + '"><i></i><small>' + lab(i) + '</small></span>').join('') + '</div>';
+    return '<div class="streak' + (compact ? ' cmp' : '') + (k.cur ? ' hot' : '') + (k.atRisk ? ' risk' : '') + '"><div class="skf">' + D.ic('flame') + '</div><div class="grow"><b>' + (k.cur ? k.cur + '-day streak' : 'No streak yet') + '</b><span>' + sub + (k.best > k.cur && !compact ? ' · Best ' + k.best + ' days' : '') + '</span></div>' + dots + '</div>';
+  }
+  D.ui = { streakCard, push, pop, popAll, refreshPages, photoFor, carImg, imgFail, silHTML, silKind, logo, credit, avatar, routeSVG, chart, card, shareCard, pickImage, toggle, stack };
 })(window.D);
