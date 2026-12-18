@@ -48,7 +48,7 @@
       if (!g && !year && !slug) g = G.gens.slice().reverse().find(x => x.photo || x.image);
       if (!g) return famFallback();
       let p = g.photo; if (!p && g.image) p = await V().commonsPhoto(g.image).catch(() => null);
-      if (!p) return famFallback();
+      if (!p) return; // a known generation with no photo of its own keeps its silhouette: never show another generation's car
       if (!el.isConnected) return;
       el.outerHTML = photoHTML(p, cls, g.label, live, D.vds.famLook(famId, g));
     } catch (e) { }

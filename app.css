@@ -924,3 +924,12 @@ body:has(.navv) #sheets{z-index:75}
 .nvx,.nvo{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.09);display:grid;place-items:center;color:inherit}
 .navv.day .nvx,.navv.day .nvo{background:rgba(0,0,0,.06)}
 .nvx svg,.nvo svg{width:23px;height:23px}
+
+/* catalog photos (img/photos, cropped 3:2 around the whole car): frames match the photo so nothing is cut off */
+.hero .ph-img:has(>img[src*="img/photos/"]){height:auto;max-height:none;aspect-ratio:auto;padding-bottom:104px;background:#000}
+.hero .ph-img:has(>img[src*="img/photos/"])>img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+.hero .ph-img:has(>img[src*="img/photos/"])::after{background:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,0) 84px,rgba(0,0,0,0) calc(100% - 150px),#000 calc(100% - 78px))}
+html[data-app-theme=light] .hero .ph-img:has(>img[src*="img/photos/"])::after{background:linear-gradient(180deg,rgba(0,0,0,.35) 0,rgba(0,0,0,0) 84px,rgba(0,0,0,0) calc(100% - 150px),#000 calc(100% - 78px))}
+.cfhero .ph-img:has(>img[src*="img/photos/"]),.ph-img.wide:has(>img[src*="img/photos/"]),.res.best .ph-img:has(>img[src*="img/photos/"]),.gcard .thumb:has(>img[src*="img/photos/"]),.gcol .thumb:has(>img[src*="img/photos/"]),.tile .thumb:has(>img[src*="img/photos/"]),.vhead .ph-img:has(>img[src*="img/photos/"]),.epv .ph-img:has(>img[src*="img/photos/"]){aspect-ratio:3/2}
+.gcar .ph-img:has(>img[src*="img/photos/"]){height:auto;aspect-ratio:3/2}
+.ph-img:has(>img[src*="img/photos/"])>img{object-position:50% 50%}

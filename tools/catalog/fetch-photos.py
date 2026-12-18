@@ -11,10 +11,13 @@ falls back to Wikimedia if it's missing. Credits and licences stay in the JSON n
 shown wherever the photo appears; cropping and resizing are the only changes ("edited" adaptations are
 allowed by every licence accepted in build-photos.js / build-gen.js).
 
-Cropping: the car is usually the most detailed thing in the frame (sky, road and walls are smooth), so the
-crop window is placed where image detail (edge energy) is highest, weighted towards the centre.
+Cropping: the main vehicle is found with an object detector (MediaPipe EfficientDet-Lite2, COCO car/truck/bus,
+Apache-2.0; pip install mediapipe) and the 3:2 frame is placed around the whole car with a margin, so bumpers
+and roofs are never cut off. If no vehicle is found (or mediapipe isn't installed) the crop falls back to where
+image detail (edge energy) is highest, weighted towards the centre.
 
-Usage: python3 tools/catalog/fetch-photos.py      (incremental; re-run after build-gen / build-photos)
+Usage: python3 tools/catalog/fetch-photos.py            (incremental; re-run after build-gen / build-photos)
+       python3 tools/catalog/fetch-photos.py --recrop   (re-crop every photo from the cached originals)
 """
 import hashlib, io, json, os, subprocess, sys, time
 import numpy as np
@@ -83,6 +86,86 @@ def smart_crop(im):
     return im.crop(box)
 
 
+MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/float32/latest/efficientdet_lite2.tflite'
+_det = None
+
+
+def detector():
+    """MediaPipe EfficientDet-Lite2 (COCO, Apache-2.0), used only at build time to find the car. None if unavailable."""
+    global _det
+    if _det is not None: return _det or None
+    try:
+        import mediapipe as mp
+        from mediapipe.tasks import python as mpt
+        from mediapipe.tasks.python import vision
+        path = os.path.join(os.path.dirname(CACHE), 'models', 'efficientdet_lite2.tflite')
+        if not os.path.exists(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            subprocess.run(['curl', '-s', '-m', '120', '-A', UA, '-o', path, MODEL_URL], check=True)
+        opts = vision.ObjectDetectorOptions(base_options=mpt.BaseOptions(model_asset_path=path), score_threshold=0.2, max_results=12, category_allowlist=['car', 'truck', 'bus'])
+        _det = (mp, vision.ObjectDetector.create_from_options(opts))
+    except Exception as ex:
+        print('  car detector unavailable, using edge-based crop:', ex, file=sys.stderr); _det = False
+    return _det or None
+
+
+def find_car(im):
+    """Bounding box (x0, y0, x1, y1) of the photo's main vehicle, or None."""
+    d = detector()
+    if not d: return None
+    mp, det = d
+    W, H = im.size
+    res = det.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(np.asarray(im))))
+    boxes = []
+    for r in res.detections:
+        b = r.bounding_box; x0, y0 = max(0, b.origin_x), max(0, b.origin_y); x1, y1 = min(W, b.origin_x + b.width), min(H, b.origin_y + b.height)
+        if x1 - x0 < W * .12 or y1 - y0 < H * .08: continue
+        cx = (x0 + x1) / 2 / W; cy = (y0 + y1) / 2 / H
+        rank = (x1 - x0) * (y1 - y0) * (.55 + .45 * r.categories[0].score) * (1 - .6 * abs(cx - .5)) * (1 - .4 * abs(cy - .55))
+        boxes.append((rank, [x0, y0, x1, y1]))
+    if not boxes: return None
+    boxes.sort(key=lambda t: -t[0]); main = boxes[0][1]
+    for _, b in boxes[1:]:  # the same vehicle found twice (car + truck): merge heavily overlapping boxes
+        ix = max(0, min(main[2], b[2]) - max(main[0], b[0])); iy = max(0, min(main[3], b[3]) - max(main[1], b[1]))
+        if ix * iy > .6 * (b[2] - b[0]) * (b[3] - b[1]): main = [min(main[0], b[0]), min(main[1], b[1]), max(main[2], b[2]), max(main[3], b[3])]
+    return main
+
+
+def car_crop(im):
+    """3:2 frame around the whole car: it fills ~88% of the width (or ~82% of the height), centred, never zoomed past
+    1.7x. Most Commons car photos are already framed tightly; then the frame is as wide as the photo allows and is
+    placed so the roof and wheels stay in."""
+    box = find_car(im)
+    if not box: return smart_crop(im), False
+    W, H = im.size
+    x0, y0, x1, y1 = box; bw, bh = x1 - x0, y1 - y0
+    cw = max(bw / .88, bh / .82 * AR, min(W, H * AR) / 1.7)
+    cw = min(cw, W, H * AR); ch = cw / AR
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    left = min(max(0, cx - cw / 2), W - cw); top = min(max(0, cy - ch * .52), H - ch)
+    return im.crop((int(round(left)), int(round(top)), int(round(left + cw)), int(round(top + ch)))), True
+
+
+def render(im, pid):
+    c, found = car_crop(im)
+    full = c.resize(FULL, Image.LANCZOS) if c.width > FULL[0] else c.resize((c.width, int(round(c.width / AR))), Image.LANCZOS)
+    full.save(os.path.join(OUT, pid + '.webp'), 'WEBP', quality=80, method=6)
+    c.resize(THUMB, Image.LANCZOS).save(os.path.join(OUTT, pid + '.webp'), 'WEBP', quality=78, method=6)
+    return found
+
+
+def recrop():
+    """Rebuild every local photo from its cached original (no downloads)."""
+    man = json.load(open(MAN)); n = found = 0
+    for f, pid in man.items():
+        raw = os.path.join(CACHE, pid)
+        if not os.path.exists(raw): print('  no original for', f); continue
+        im = ImageOps.exif_transpose(Image.open(raw)).convert('RGB')
+        found += render(im, pid); n += 1
+        if n % 50 == 0: print(f'  {n}/{len(man)}')
+    print(n, 'photos re-cropped ·', found, 'framed on a detected vehicle ·', n - found, 'edge-based')
+
+
 def main():
     P = photos()
     man = json.load(open(MAN)) if os.path.exists(MAN) else {}
@@ -98,10 +181,7 @@ def main():
             im = ImageOps.exif_transpose(Image.open(raw)).convert('RGB')
         except Exception as ex:
             print('  unreadable', f, ex); continue
-        c = smart_crop(im)
-        full = c.resize(FULL, Image.LANCZOS) if c.width > FULL[0] else c.resize((c.width, int(round(c.width / AR))), Image.LANCZOS)
-        full.save(os.path.join(OUT, pid + '.webp'), 'WEBP', quality=80, method=6)
-        c.resize(THUMB, Image.LANCZOS).save(os.path.join(OUTT, pid + '.webp'), 'WEBP', quality=78, method=6)
+        render(im, pid)
         man[f] = pid
         if i % 5 == 0:
             json.dump(man, open(MAN, 'w'), separators=(',', ':')); print(f'  {i + 1}/{len(todo)}')
@@ -110,4 +190,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    recrop() if '--recrop' in sys.argv else main()
