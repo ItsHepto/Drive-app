@@ -201,13 +201,14 @@
 
   /* ---------- live recording ---------- */
   function renderLive(peek, body) {
-    const s = D.rec.stats(); if (!s) return;
+    const s = D.rec.stats(); if (!s) return; const R = D.rec.state;
     const paused = s.state !== 'recording';
     peek.innerHTML = '<div class="live" style="padding:4px 0 12px"><div class="row sb"><div class="st ' + (paused ? 'paused' : '') + '"><i></i>' + (s.state === 'autopaused' ? 'Auto-paused · stopped' : s.state === 'paused' ? 'Paused' : 'Recording') + (D.rec.state.demo ? ' · demo replay' : '') + '</div><span class="num dim small">' + D.f2.clock(s.elapsed) + '</span></div>' +
       '<div class="stats" style="--n:3"><div><b>' + D.fmt.dist(s.dist, 2) + '<small>' + D.fmt.du() + '</small></b><span>Distance</span></div><div><b>' + Math.round(D.fmt.spd(s.spd)) + '<small>' + D.fmt.su() + '</small></b><span>GPS speed</span></div><div><b>' + D.f2.dur(s.moving) + '</b><span>Moving</span></div></div>' +
       '<div style="display:grid;grid-template-columns:auto 1fr auto;gap:10px;margin-top:4px"><button class="btn ghost" data-act="recPause" style="width:56px;padding:0" aria-label="' + (s.state === 'paused' ? 'Resume' : 'Pause') + '">' + D.ic(s.state === 'paused' ? 'play' : 'pause') + '</button>' + (V.route ? '<button class="btn acc" data-act="navOpen">' + D.ic('route') + 'Navigation</button>' : '<button class="btn acc" data-act="cockpit">' + D.ic('gauge') + 'Drive mode</button>') + '<button class="btn red hold" id="finBtn" style="padding:0 18px">' + D.ic('stop') + 'Finish<i class="fill"></i></button></div></div>';
     bindHold(D.$('#finBtn'), finishDrive);
     body.innerHTML = '<div class="sec" style="margin-top:14px"><div class="stats" style="--n:3"><div><b>' + (s.avg ? Math.round(D.fmt.spd(s.avg)) : '—') + '<small>' + D.fmt.su() + '</small></b><span>Avg moving</span></div><div><b>' + D.fmt.dist(s.newDist, 1) + '<small>' + D.fmt.du() + '</small></b><span>New roads</span></div><div><b>' + D.f2.elevS(s.gain) + '</b><span>Climbed</span></div></div></div>' +
+      (R.fixes >= 8 && R.rej.acc / R.fixes > .6 ? '<div class="sec"><div class="note warn">' + D.ic('warn') + '<span><b>Location is only approximate (±' + Math.round(D.gps.state.acc || 0) + ' m).</b> DRIVE skips readings less precise than ±50 m, so distance and speed are not updating. Computers have no GPS and guess location from Wi-Fi; inside buildings phones do the same. For real drives use your phone with a clear view of the sky.</span></div></div>' : '') +
       '<div class="sec"><div class="note">' + D.ic('info') + '<span>Hold <b>Finish</b> to end the drive. Keep DRIVE on screen: iPhone browsers can pause GPS in the background. ' + (s.gaps || s.rej ? 'Filtered so far: ' + s.rej + ' unreliable fixes, ' + s.gaps + ' signal gaps.' : '') + '</span></div></div>';
     requestAnimationFrame(measurePeek);
     if (D.cockpit.isOpen()) D.cockpit.update();

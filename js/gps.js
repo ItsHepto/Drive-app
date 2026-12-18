@@ -86,7 +86,7 @@
   function subscribe(fn) { subs.add(fn); return () => subs.delete(fn); }
   function quality() {
     const s = G.status;
-    return { status: s, label: { good: 'GPS good', fair: 'GPS fair', poor: 'GPS weak', acquiring: 'Acquiring GPS', off: 'GPS off', denied: 'Location blocked', unavailable: 'No GPS', error: 'GPS error' }[s] || s, acc: G.acc, hz: G.hz, msg: G.msg, src: G.src };
+    return { status: s, label: { good: 'GPS good', fair: 'GPS fair', poor: G.acc > 50 ? 'Approximate location' : 'GPS weak', acquiring: 'Acquiring GPS', off: 'GPS off', denied: 'Location blocked', unavailable: 'No GPS', error: 'GPS error' }[s] || s, acc: G.acc, hz: G.hz, msg: G.msg, src: G.src };
   }
   D.gps = { capability, probe, permState, startPhone, stopPhone, startReplay, stopReplay, subscribe, quality, state: G };
 
@@ -104,7 +104,7 @@
     Object.assign(REC, {
       on: true, state: 'recording', car: car.id, demo: !!o.demo, t0: Date.now(), dest: o.dest || null, route: o.route || null, convoy: o.convoy || null,
       dist: 0, moving: 0, stopped: 0, paused: 0, L: null, stillSince: null, stops: [], gaps: [], rej: { acc: 0, jump: 0 }, fixes: 0, accSum: 0,
-      elev: { ema: null, ref: null, gain: 0, loss: 0, min: null, max: null }, trail: [], cells: new Set(), newDist: 0, bridged: 0, spd: 0, hdg: null, events: [],
+      elev: { ema: null, ref: null, gain: 0, loss: 0, min: null, max: null }, trail: [], cells: new Set(), newDist: 0, bridged: 0, spd: 0, hdg: null, events: [], K: {}, P: null, mv: false, hist: [],
       backgrounded: 0, hzSum: 0
     });
     REC.known = D.store2.cells(); REC.offline = !!o.offline;
@@ -117,38 +117,64 @@
     notify();
     return REC;
   }
+  /* Constant-velocity Kalman filter in local metres. Smooths position noise and estimates speed and heading
+   * when the phone reports no Doppler speed (laptops, first seconds after a fix, some phones). */
+  function kfStep(K, f) {
+    if (!K.o) K.o = { lat: f.lat, lon: f.lon, kx: 111320 * Math.cos(f.lat * Math.PI / 180), ky: 111320 };
+    const zx = (f.lon - K.o.lon) * K.o.kx, zy = (f.lat - K.o.lat) * K.o.ky, r = Math.max(3, f.acc || 10) ** 2 * .5;
+    if (!K.x) { K.x = [zx, 0]; K.y = [zy, 0]; K.Px = [r, 0, 25]; K.Py = [r, 0, 25]; K.t = f.t; K.n = 1; return; }
+    const dt = Math.min(10, Math.max(.05, (f.t - K.t) / 1000)), q = 4; K.t = f.t; K.n++;
+    [[K.x, K.Px, zx], [K.y, K.Py, zy]].forEach(([X, P, z]) => {
+      X[0] += X[1] * dt;
+      const p00 = P[0] + 2 * dt * P[1] + dt * dt * P[2] + q * dt ** 4 / 4, p01 = P[1] + dt * P[2] + q * dt ** 3 / 2, p11 = P[2] + q * dt * dt;
+      const S = p00 + r, k0 = p00 / S, k1 = p01 / S, y = z - X[0];
+      X[0] += k0 * y; X[1] += k1 * y; P[0] = (1 - k0) * p00; P[1] = (1 - k0) * p01; P[2] = p11 - k1 * p01;
+    });
+  }
+  const kfPos = K => ({ lat: K.o.lat + K.y[0] / K.o.ky, lon: K.o.lon + K.x[0] / K.o.kx });
+  const kfSpd = K => K.n > 2 ? Math.hypot(K.x[1], K.y[1]) : 0;
   function onRecFix(f) {
     if (!REC.on || !f) return;
     REC.fixes++; REC.accSum += f.acc; REC.hzSum += G.hz || 1;
     if (f.acc > 50) { REC.rej.acc++; REC.lastQ = 'poor'; notify(); return; }
-    const L = REC.L;
-    if (!L) { REC.L = f; REC.first = f; REC.trail.push({ lat: f.lat, lon: f.lon, t: f.t, s: f.spd || 0 }); elev(f); notify(); return; }
+    const L = REC.L; // last accepted fix
+    if (!L) { REC.L = f; REC.first = f; REC.K = {}; kfStep(REC.K, f); REC.P = kfPos(REC.K); REC.trail.push({ lat: f.lat, lon: f.lon, t: f.t, s: f.spd || 0 }); elev(f); notify(); return; }
     const dt = (f.t - L.t) / 1000; if (dt <= 0) return;
-    const d = D.geo.dist(L, f), implied = d / dt;
+    const implied = D.geo.dist(L, f) / dt;
     if (dt > 15) { REC.gaps.push({ t: L.t, dur: dt }); }
     // reject position jumps that imply impossible speed relative to the Doppler speed
     if (implied > 75 && implied > (f.spd || 0) * 1.8 + 10) { REC.rej.jump++; notify(); return; }
-    const spd = f.spd != null ? f.spd : (d > Math.max(5, f.acc * .6) ? implied : 0);
-    const moving = spd > 1.0 && (d > 1.5 || f.spd != null);
-    REC.spd = spd; if (f.hdg != null && spd > 1.5) REC.hdg = f.hdg; else if (moving && d > 4) REC.hdg = D.geo.bearing(L, f);
+    if (dt > 30) { REC.K = {}; REC.hist = []; } // long gap: restart the filter from the new fix
+    kfStep(REC.K, f);
+    const P = kfPos(REC.K);
+    // without Doppler, also require real displacement over the last ~8 s so position drift while parked is not "driving"
+    const H = REC.hist || (REC.hist = []); H.push({ t: f.t, p: P }); while (H.length > 2 && f.t - H[1].t >= 10000) H.shift();
+    const span = (f.t - H[0].t) / 1000, disp = span > 0 ? D.geo.dist(H[0].p, P) : 0;
+    let raw = f.spd != null ? f.spd : kfSpd(REC.K);
+    if (f.spd == null && span >= 3 && disp < Math.max(10, f.acc) * Math.min(1, span / 10)) raw = Math.min(raw, disp / span);
+    // hysteresis so GPS jitter while parked does not count as driving
+    const moving = REC.mv ? raw > .6 : raw > (f.spd != null ? 1.0 : 1.4); REC.mv = moving;
+    REC.spd = moving ? (REC.spd ? REC.spd + .6 * (raw - REC.spd) : raw) : 0;
+    if (f.hdg != null && raw > 1.5) REC.hdg = f.hdg; else if (raw > 2 && REC.K.n > 2) REC.hdg = (Math.atan2(REC.K.x[1], REC.K.y[1]) * 180 / Math.PI + 360) % 360;
+    // distance: integrate the phone's Doppler speed when it reports one (much less noisy than positions); otherwise the smoothed track
+    const dd = f.spd != null && L.spd != null && dt <= 5 ? (f.spd + L.spd) / 2 * dt : D.geo.dist(REC.P, P);
     if (moving) {
       if (REC.stillSince && f.t - REC.stillSince >= 30000) REC.stops.push({ lat: L.lat, lon: L.lon, t: REC.stillSince, dur: (f.t - REC.stillSince) / 1000 });
       REC.stillSince = null;
       if (REC.state === 'autopaused') { REC.state = 'recording'; REC.events.push({ t: f.t, e: 'resume' }); }
       if (REC.state === 'recording') {
-        if (dt > 60) REC.bridged += d;
-        REC.dist += d; REC.moving += Math.min(dt, 30);
-        D.geo.cellsAlong(L, f, (k, step) => { if (!REC.known.has(k) && !REC.cells.has(k)) REC.newDist += step; REC.cells.add(k); });
+        if (dt > 60) REC.bridged += dd;
+        REC.dist += dd; REC.moving += Math.min(dt, 30);
+        D.geo.cellsAlong(REC.P, P, (k, step) => { if (!REC.known.has(k) && !REC.cells.has(k)) REC.newDist += step; REC.cells.add(k); });
         const lt = REC.trail[REC.trail.length - 1];
-        if (D.geo.dist(lt, f) > 5) REC.trail.push({ lat: f.lat, lon: f.lon, t: f.t, s: spd });
+        if (D.geo.dist(lt, P) > 5) REC.trail.push({ lat: P.lat, lon: P.lon, t: f.t, s: REC.spd });
       }
-      REC.L = f;
     } else {
       if (!REC.stillSince) REC.stillSince = L.t;
       if (REC.state === 'recording') REC.stopped += Math.min(dt, 60);
       if (REC.state === 'recording' && D.S.settings.autoPause && f.t - REC.stillSince > 120000) { REC.state = 'autopaused'; REC.events.push({ t: f.t, e: 'autopause' }); }
-      REC.L = Object.assign({}, L, { t: f.t, acc: Math.min(L.acc, f.acc) });
     }
+    REC.L = f; REC.P = P;
     elev(f);
     notify();
   }
