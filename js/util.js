@@ -221,7 +221,7 @@ window.D = window.D || {};
     const fx = $('#fx'); if (!fx) return;
     const el = document.createElement('div'); el.className = 'xpfly num';
     el.textContent = '+' + amount + ' XP';
-    el.style.left = (x == null ? innerWidth / 2 : x) + 'px'; el.style.top = (y == null ? innerHeight * .42 : y) + 'px';
+    el.style.left = (x == null ? document.body.clientWidth / 2 : x) + 'px'; el.style.top = (y == null ? document.body.clientHeight * .42 : y) + 'px';
     fx.appendChild(el); setTimeout(() => el.remove(), 1400);
   }
 

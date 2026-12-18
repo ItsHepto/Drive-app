@@ -92,8 +92,17 @@
     document.documentElement.setAttribute('data-app-theme', dark ? 'dark' : 'light');
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#000000' : '#f4f4f2';
     if (D.drive.V.M) D.drive.V.M.setTheme();
-    applyText();
+    applyText(); applyFrame();
   }
+  // big screens (laptop/desktop with a mouse): show the app at phone size unless turned off
+  const BIG = matchMedia('(min-width:700px) and (min-height:560px) and (hover:hover) and (pointer:fine)');
+  function applyFrame() {
+    let full = false; try { full = localStorage.getItem('drive-deskview') === 'full'; } catch (e) {}
+    const on = BIG.matches && !full, r = document.documentElement;
+    if (r.classList.contains('pf') !== on) { r.classList.toggle('pf', on); setTimeout(() => window.dispatchEvent(new Event('resize')), 0); }
+  }
+  D.bigScreen = () => BIG.matches;
+  BIG.addEventListener && BIG.addEventListener('change', () => D.S && applyFrame());
   // text size: 'auto' follows the iPhone's Text Size setting (read through the system body font), or a fixed step
   function sysText() { const p = document.createElement('p'); p.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden'; p.textContent = 'x'; document.body.appendChild(p); const fs = parseFloat(getComputedStyle(p).fontSize) || 17; p.remove(); return /-apple-system-body/.test(p.style.font) || CSS.supports('font', '-apple-system-body') ? fs / 17 : 1; }
   function applyText() {

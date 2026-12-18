@@ -612,7 +612,8 @@ h3 .vbadge.ic .vseal{width:.95em;height:.95em}
 .efil{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--pad)) 10px;padding:0 var(--pad)}
 .efil::-webkit-scrollbar{display:none}
 .efil select,.inp.sm{height:36px;border-radius:10px;font-size:14px;padding:0 10px;width:auto;flex:none;background:var(--s2);border:.5px solid var(--line);color:var(--ink)}
-.ugrid{display:grid;gap:6px}.urow{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.ugrid{display:grid;gap:6px;margin-top:8px}.urow{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.urow>span{flex:0 0 74px}.urow .seg{flex:1;min-width:0}.urow .seg button{white-space:nowrap;padding:0 4px;min-width:0}
 .dgpre{font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;background:var(--s1);border-radius:12px;padding:12px;max-height:50vh;overflow:auto;color:var(--ink2)}
 .spin{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--s3);border-top-color:var(--ink);animation:spin .8s linear infinite;display:inline-block}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -860,3 +861,9 @@ html[data-tz] :is(#scr-garage,#scr-perf,#scr-community,#scr-profile,.page .pc,.s
 a.li{color:inherit;text-decoration:none}
 html[data-tz] .urow{flex-direction:column;align-items:stretch;gap:6px;margin-bottom:6px}
 html[data-tz] .urow .seg{width:100%}
+
+/* big-screen phone frame: the transform makes body the containing block for every position:fixed layer */
+html.pf{height:100%;background:radial-gradient(120% 90% at 50% 0%,#1b1d22 0%,#0b0c0e 55%,#050506 100%)}
+html.pf[data-app-theme=light]{background:radial-gradient(120% 90% at 50% 0%,#e9e9e6 0%,#d9d9d5 60%,#cfcfca 100%)}
+html.pf body{position:fixed;left:50%;top:50%;width:430px;height:min(932px,calc(100% - 40px));transform:translate(-50%,-50%);border-radius:44px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 0 10px #000,0 0 0 11px rgba(255,255,255,.12),0 30px 80px rgba(0,0,0,.55);overflow:hidden;contain:paint}
+html.pf[data-app-theme=light] body{box-shadow:0 0 0 1px rgba(0,0,0,.1),0 0 0 10px #111,0 0 0 11px rgba(0,0,0,.25),0 30px 80px rgba(0,0,0,.25)}
