@@ -34,7 +34,7 @@
     G.status = 'acquiring'; G.msg = 'Waiting for a GPS fix…'; G.src = 'phone'; G.dts = []; emit();
     try {
       const asked = Date.now();
-      G.watchId = navigator.geolocation.watchPosition(p => onFix(fromPosition(p)), e => {
+      G.watchId = navigator.geolocation.watchPosition(p => { realFix(); onFix(fromPosition(p)); }, e => {
         G.err = { code: e.code, msg: String(e.message || ''), ms: Date.now() - asked, t: Date.now() };
         G.status = e.code === 1 ? 'denied' : 'error';
         G.msg = e.code === 1 ? (window.self !== window.top ? 'Location is blocked in this embedded preview. Use the hosted version of DRIVE for real GPS.' : 'Location permission was denied. Enable it for this site in Settings › Safari › Location (or your browser\'s site settings).') : e.code === 3 ? 'No GPS fix yet. Move to open sky; recording continues when a fix arrives.' : 'Location error: ' + (e.message || 'unknown');
@@ -51,12 +51,14 @@
     emit();
   }
   /* One-off location request from a button tap (a user gesture), used by the location help sheet. */
+  // remembers that this phone has given DRIVE a real location at least once (for the getting-started checklist)
+  function realFix() { const S = D.S; if (S && !S.demo && !(S.seen || {}).gotFix) { S.seen.gotFix = 1; D.save(); if (D.drive && D.drive.refresh) setTimeout(D.drive.refresh, 50); } }
   function probe() {
     return new Promise(res => {
       if (!('geolocation' in navigator)) return res({ ok: false, code: 0, msg: 'No location support', ms: 0 });
       const t0 = Date.now();
       try {
-        navigator.geolocation.getCurrentPosition(p => { onFix(fromPosition(p)); res({ ok: true, ms: Date.now() - t0, acc: p.coords.accuracy }); },
+        navigator.geolocation.getCurrentPosition(p => { realFix(); onFix(fromPosition(p)); res({ ok: true, ms: Date.now() - t0, acc: p.coords.accuracy }); },
           e => { G.err = { code: e.code, msg: String(e.message || ''), ms: Date.now() - t0, t: Date.now() }; res({ ok: false, code: e.code, msg: String(e.message || ''), ms: Date.now() - t0 }); },
           { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
       } catch (e) { res({ ok: false, code: 0, msg: String(e.message || e), ms: 0 }); }

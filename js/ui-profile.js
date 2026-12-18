@@ -95,31 +95,41 @@
   }
 
   /* ================= profile tab ================= */
+  const PTAB = { t: 'stats' }, got = () => D.ach.MS.filter(m => D.S.miles[m.id]);
   function render() {
     const S = D.S, el = D.$('#scr-profile'), car = D.st.car(), tt = D.st.totals(), X = D.ach.stats();
     const pr = S.profile, now = new Date();
     let h = '<div class="pp-hero' + (pr.banner ? ' bn' : '') + '">' + D.ui.bannerHTML(pr.banner, car) + '</div>';
     h += '<div class="pp-id">' + D.ui.avatar(pr.name || 'Driver', pr.photo, 'lg') + '<div class="grow"><h1>' + esc(pr.name || 'Your passport') + (car && D.verify.level(car) ? ' ' + D.verify.badge(D.verify.level(car), { icon: true }) : '') + '</h1><div class="dim small">' + esc([pr.handle ? '@' + pr.handle : null, car ? 'Drives ' + (/^[aeiou]/i.test(D.st.carName(car, true)) ? 'an ' : 'a ') + D.st.carName(car, true) : null].filter(Boolean).join(' · ')) + '</div></div><button class="ibtn" id="ppEdit" aria-label="Edit profile">' + D.ic('edit') + '</button></div>';
     h += '<div class="' + W + '">' + (S.demo ? '<div style="margin-top:14px"><span class="demo-flag">DEMO PROFILE</span></div>' : '') + (pr.bio ? '<p class="dim" style="margin:14px 0 0">' + esc(pr.bio) + '</p>' : '');
-    h += D.ui.streakCard(D.ach.streak());
-    h += '<div class="stats" style="--n:3;margin-top:22px"><div><b>' + D.fmt.dist(tt.dist) + '<small>' + D.fmt.du() + '</small></b><span>Recorded</span></div><div><b>' + tt.trips + '</b><span>Drives</span></div><div><b>' + D.fmt.dist(tt.newDist) + '<small>' + D.fmt.du() + '</small></b><span>Roads explored</span></div></div>';
-    h += '<div class="stats" style="--n:3;margin-top:16px"><div><b>' + S.cars.length + '</b><span>In garage</span></div><div><b>' + X.convoys + '</b><span>Convoys</span></div><div><b style="font-family:var(--ui);font-size:19px;line-height:1.4">' + esc(pr.favBrand || (car ? D.st.factory(car).make : '—')) + '</b><span>Favorite brand</span></div></div>';
-    // recaps
-    const mP = period(new Date(now.getFullYear(), now.getMonth(), 1).getTime(), Date.now() + 1), yP = period(new Date(now.getFullYear(), 0, 1).getTime(), Date.now() + 1);
-    if (S.trips.length) h += '<div class="sec"><div class="sech"><h2>Recaps</h2></div><div class="rail">' + recapCard(now.toLocaleDateString('en-US', { month: 'long' }).toUpperCase(), 'This month', mP, 'month') + recapCard(String(now.getFullYear()), 'Year in review', yP, 'year') + '</div></div>';
-    // milestones & goals
-    const MS = D.ach.MS, got = MS.filter(m => S.miles[m.id]);
-    const goals = MS.filter(m => !S.miles[m.id] && m.goal).map(m => ({ m, g: m.goal(X) })).sort((a, b) => b.g[0] / b.g[1] - a.g[0] / a.g[1]).slice(0, 3);
-    const next = MS.filter(m => !S.miles[m.id] && !m.goal).slice(0, 2);
-    h += '<div class="sec"><div class="sech"><h2>Next up</h2></div>' + goals.map(({ m, g }) => '<div class="goal"><div class="row sb"><b>' + esc(m.d) + '</b><span class="small dim num">' + fmtGoal(m.id, g[0]) + ' / ' + fmtGoal(m.id, g[1]) + '</span></div><div class="bar"><i style="width:' + Math.min(100, g[0] / g[1] * 100) + '%"></i></div></div>').join('') + next.map(m => '<div class="goal"><div class="row sb"><b>' + esc(m.d) + '</b><span class="small dim">Not yet</span></div></div>').join('') + '</div>';
-    h += '<div class="sec"><div class="sech"><h2>Milestones</h2><span class="dim small">' + got.length + ' of ' + MS.length + '</span></div><div class="ms">' + MS.map(m => '<div class="m' + (S.miles[m.id] ? ' got' : '') + '"><div class="md">' + D.ic(MSI[m.id] || 'flag') + '</div><div class="t">' + esc(m.t) + '</div><div class="d">' + (S.miles[m.id] ? D.f2.dateS(S.miles[m.id]) : esc(m.d)) + '</div></div>').join('') + '</div></div>';
-    // menu
-    h += '<div class="sec"><div class="list">' + mi('users', 'Live map & friends', D.net.label() + (D.net.profile && D.net.profile.handle ? ' · @' + D.net.profile.handle : ''), 'netPage') + mi('route', 'Driving history', tt.trips + ' drives', 'allTrips') + mi('settings', 'Settings', 'Units, appearance, recording', 'pSettings') + mi('shield', 'Privacy', 'Home zone, plate, sharing', 'pPrivacy') + mi('bt', 'Connected devices', 'GPS, OBD-II, imports', 'pDevices') + mi('doc', 'Your data', 'Export, import, delete', 'pData') + mi('info', 'About & limitations', 'What works where', 'pAbout') + '</div></div>';
-    h += '<div class="sec"><div class="list"><div class="li"><div class="lic">' + D.ic('play') + '</div><div class="grow"><div class="t">Demo mode</div><div class="s">Sample car, trips and runs, clearly labelled. Your own data is untouched.</div></div>' + D.ui.toggle(S.demo, 'id="ppDemo" aria-label="Demo mode"') + '</div></div></div>';
-    h += '<p class="tiny dim3" style="text-align:center;margin:26px 0 10px">DRIVE · preview build · <button class="lnk" data-act="pDiag" style="color:var(--ink3);text-decoration:underline">Diagnostics</button></p></div>';
+    if (S.trips.length) h += D.ui.streakCard(D.ach.streak());
+    const tab = PTAB.t, hasTrips = S.trips.length > 0;
+    h += '<div class="seg ptabs" id="pTabs">' + [['stats', 'Stats'], ['miles', 'Milestones · ' + got().length], ['more', 'Settings']].map(([k, n]) => '<button data-ptab="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>';
+    const MS = D.ach.MS;
+    if (tab === 'stats') {
+      if (!hasTrips) h += '<div class="empty sm" style="margin-top:18px">' + D.ic('route') + '<b>No drives yet</b><span>' + (S.cars.length ? 'Record your first drive and your miles, new roads and recaps show up here.' : 'Add your car, then record a drive. Your miles, new roads and recaps show up here.') + '</span><button class="btn sm" data-act="' + (S.cars.length ? 'goDrive' : 'goAddCar') + '" style="margin-top:14px">' + (S.cars.length ? 'Go to Drive' : 'Add your car') + '</button></div>';
+      else {
+        h += '<div class="stats" style="--n:3;margin-top:20px"><div><b>' + D.fmt.dist(tt.dist) + '<small>' + D.fmt.du() + '</small></b><span>Recorded</span></div><div><b>' + tt.trips + '</b><span>Drives</span></div><div><b>' + D.fmt.dist(tt.newDist) + '<small>' + D.fmt.du() + '</small></b><span>Roads explored</span></div></div>';
+        const mP = period(new Date(now.getFullYear(), now.getMonth(), 1).getTime(), Date.now() + 1), yP = period(new Date(now.getFullYear(), 0, 1).getTime(), Date.now() + 1);
+        h += '<div class="sec"><div class="sech"><h2>Recaps</h2></div><div class="rail">' + recapCard(now.toLocaleDateString('en-US', { month: 'long' }).toUpperCase(), 'This month', mP, 'month') + recapCard(String(now.getFullYear()), 'Year in review', yP, 'year') + '</div></div>';
+      }
+      const goals = MS.filter(m => !S.miles[m.id] && m.goal).map(m => ({ m, g: m.goal(X) })).sort((a, b) => b.g[0] / b.g[1] - a.g[0] / a.g[1]).slice(0, 2);
+      if (goals.length) h += '<div class="sec"><div class="sech"><h2>Next up</h2><button class="lnk small" data-ptab="miles">All milestones</button></div>' + goals.map(({ m, g }) => '<div class="goal"><div class="row sb"><b>' + esc(m.d) + '</b><span class="small dim num">' + fmtGoal(m.id, g[0]) + ' / ' + fmtGoal(m.id, g[1]) + '</span></div><div class="bar"><i style="width:' + Math.min(100, g[0] / g[1] * 100) + '%"></i></div></div>').join('') + '</div>';
+      if (hasTrips) h += '<div class="list" style="margin-top:22px">' + mi('route', 'Driving history', tt.trips + ' drives', 'allTrips') + '</div>';
+    } else if (tab === 'miles') {
+      const sorted = MS.filter(m => S.miles[m.id]).concat(MS.filter(m => !S.miles[m.id]));
+      h += '<p class="small dim" style="margin:16px 2px 0">' + got().length + ' of ' + MS.length + ' earned' + (got().length ? '' : '. Your first one comes with your first recorded drive.') + '</p><div class="ms" style="margin-top:12px">' + sorted.map(m => '<div class="m' + (S.miles[m.id] ? ' got' : '') + '"><div class="md">' + D.ic(MSI[m.id] || 'flag') + '</div><div class="t">' + esc(m.t) + '</div><div class="d">' + (S.miles[m.id] ? D.f2.dateS(S.miles[m.id]) : esc(m.d)) + '</div></div>').join('') + '</div>';
+    } else {
+      h += '<div class="list" style="margin-top:18px">' + mi('users', 'Live map & friends', D.net.label() + (D.net.profile && D.net.profile.handle ? ' · @' + D.net.profile.handle : ''), 'netPage') + mi('settings', 'Settings', 'Units, appearance, text size', 'pSettings') + mi('shield', 'Privacy', 'Home zone, plate, sharing', 'pPrivacy') + mi('doc', 'Your data', 'Backup, restore, delete', 'pData') + '</div>';
+      h += '<div class="list" style="margin-top:14px">' + mi('bt', 'Connected devices', 'GPS, OBD-II, imports', 'pDevices') + mi('info', 'About & limitations', 'What works where', 'pAbout') + '<a class="li" href="privacy.html" target="_blank" rel="noopener"><div class="lic">' + D.ic('doc') + '</div><div class="grow"><div class="t">Privacy policy</div></div>' + D.ic('chev', 'chev') + '</a></div>';
+      h += '<div class="list" style="margin-top:14px"><div class="li"><div class="lic">' + D.ic('play') + '</div><div class="grow"><div class="t">Demo mode</div><div class="s">Sample car, trips and runs, clearly labelled. Your own data is untouched.</div></div>' + D.ui.toggle(S.demo, 'id="ppDemo" aria-label="Demo mode"') + '</div></div>';
+      h += '<p class="tiny dim3" style="text-align:center;margin:26px 0 10px">DRIVE · preview build · <button class="lnk" data-act="pDiag" style="color:var(--ink3);text-decoration:underline">Diagnostics</button></p>';
+    }
+    h += '<div style="height:24px"></div></div>';
     el.innerHTML = h;
     el.querySelector('#ppEdit').onclick = editProfile;
-    el.querySelector('#ppDemo').onclick = () => D.setDemo(!S.demo);
+    const dm = el.querySelector('#ppDemo'); if (dm) dm.onclick = () => D.setDemo(!S.demo);
+    el.querySelectorAll('[data-ptab]').forEach(b => b.onclick = () => { PTAB.t = b.dataset.ptab; render(); const t = el.querySelector('#pTabs'); if (t && el.scrollTop > t.offsetTop) el.scrollTop = t.offsetTop - 60; });
     el.querySelectorAll('[data-recap]').forEach(b => b.onclick = () => b.dataset.recap === 'year' ? yearPage(now.getFullYear()) : monthSheet());
   }
   const MSI = { 'first-drive': 'drive', 'ten-drives': 'route', '100mi': 'road', '1000mi': 'globe', 'roads-25': 'world', climb: 'mountain', garage: 'car', photo: 'camera', 'first-mod': 'wrench', maint: 'check', 'first-run': 'timer', convoy: 'convoy', meet: 'meet', 'streak-3': 'flame', 'streak-7': 'flame', 'streak-30': 'flame' };
@@ -178,10 +188,11 @@
       api.body.innerHTML = '<div class="' + W + '"><div class="kick" style="margin:8px 0">UNITS</div>' + seg('units', [['imperial', 'Miles · mph'], ['metric', 'Kilometres · km/h']]) +
         '<div class="ugrid">' + [['powerU', 'Power', ['auto', 'hp', 'PS', 'kW']], ['torqueU', 'Torque', ['auto', 'lb-ft', 'Nm']], ['weightU', 'Weight', ['auto', 'lb', 'kg']], ['econU', 'Economy', ['auto', 'mpg', 'L/100 km', 'km/L']]].map(([k, n, o]) => '<div class="urow"><span>' + n + '</span>' + seg(k, o.map(x => [x, x === 'auto' ? 'Auto' : x])) + '</div>').join('') + '</div>' +
         '<div class="kick" style="margin:22px 0 8px">APPEARANCE</div>' + seg('theme', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'System']]) +
+        '<div class="kick" style="margin:22px 0 8px">TEXT SIZE</div>' + seg('textSize', [['auto', 'Auto'], ['1', 'Standard'], ['1.12', 'Large'], ['1.25', 'Larger']]) + '<p class="tiny dim3" style="margin:8px 2px 0">“Auto” follows your iPhone’s Settings → Display &amp; Brightness → Text Size.</p>' +
         '<div class="kick" style="margin:22px 0 8px">DRIVE MODE DISPLAY</div>' + seg('cockpit', D.cockpit.THEMES) +
         '<div class="kick" style="margin:22px 0 8px">RECORDING</div><div class="list">' + tg('autoPause', 'Auto-pause when stopped', 'Pauses after 2 minutes stationary and resumes when you move.') + tg('wakeLock', 'Keep screen awake', 'Recording stops if the iPhone locks, so DRIVE asks the screen to stay on.') + tg('autoCockpit', 'Open drive mode on start', '') + tg('geocode', 'Show road names', 'Looks up the road you are on through the Photon geocoder (OpenStreetMap). Sends your position to that service.') + '</div>' +
         '<div class="kick" style="margin:22px 0 8px">FEEDBACK</div><div class="list">' + tg('haptics', 'Haptics', 'Where the browser supports vibration.') + tg('analytics', 'Local usage stats', 'Counts screens you use, stored only on this device for diagnostics.') + '</div><div style="height:30px"></div></div>';
-      api.body.querySelectorAll('[data-seg]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { st[sg.dataset.seg] = b.dataset.v; D.save(); if (sg.dataset.seg === 'theme') D.applyTheme(); api.refresh(); }));
+      api.body.querySelectorAll('[data-seg]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { st[sg.dataset.seg] = b.dataset.v; D.save(); if (sg.dataset.seg === 'theme' || sg.dataset.seg === 'textSize') D.applyTheme(); api.refresh(); }));
       api.body.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { st[b.dataset.tg] = !st[b.dataset.tg]; D.save(); api.refresh(); });
     }, onClose: () => { D.refreshTab(); D.drive.refresh(); } });
   }
@@ -212,7 +223,8 @@
         '<div class="sec"><button class="btn ghost block" id="dPick">' + D.ic('upload') + 'Restore from backup file</button><input type="file" id="dFileIn" accept=".json,.drive,application/json,text/plain" hidden></div>' +
         '<details class="more" style="margin-top:4px"><summary>Copy &amp; paste instead</summary><div class="sec"><button class="btn line block" id="dEx">' + D.ic('copy') + 'Copy backup to clipboard</button></div>' +
         '<div class="sec"><div class="field"><label>Restore from pasted backup</label><textarea class="inp" id="dIm" rows="4" style="height:auto;padding:12px 14px;font-size:12px;font-family:ui-monospace,monospace" placeholder="Paste a DRIVE backup"></textarea></div><button class="btn ghost block" id="dImGo">Restore</button></div></details>' +
-        '<div class="sec" style="margin-bottom:30px"><button class="btn line block" id="dWipe" style="color:var(--red)">' + D.ic('trash') + 'Delete all my data</button></div></div>';
+        '<div class="sec"><button class="btn line block" id="dWipe" style="color:var(--red)">' + D.ic('trash') + 'Delete all data on this phone</button></div>' +
+        (D.net.on() ? '<div class="sec" style="margin-top:10px"><button class="btn line block" id="dAcct" style="color:var(--red)">' + D.ic('trash') + 'Delete my DRIVE account</button><p class="tiny dim3" style="margin:8px 2px 0">Deletes your account on the DRIVE network: profile, pictures, friends, convoys, VIN registrations and verifications. Data on this phone is kept unless you also delete it above.</p></div>' : '') + '<div style="height:30px"></div></div>';
       const g = x => api.body.querySelector(x);
       g('#dEx').onclick = () => { if (S.demo) { D.toast('Turn off demo mode to back up your own data', 'info'); return; } D.copyText(raw); };
       const restore = text => { let o; try { o = JSON.parse(text); } catch (e) { D.toast('That isn\'t a valid backup', 'warn'); return; } const cells = typeof o._cells === 'string' ? o._cells : null; delete o._cells; const m = D.store2.migrate(o); if (!m || !Array.isArray(m.cars)) { D.toast('That isn\'t a DRIVE backup', 'warn'); return; } D.confirmSheet({ title: 'Replace your data?', body: 'Your current vehicles, drives and runs on this device are replaced by the backup (' + m.cars.length + ' vehicle' + (m.cars.length === 1 ? '' : 's') + ', ' + (m.trips || []).length + ' drives).', ok: 'Restore', danger: true }, () => { m.demo = false; D.store.save(m); if (cells) D.store2.addCells(cells.split(',').filter(Boolean)); D.boot(); }); };
@@ -232,6 +244,10 @@
         }
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); done(); D.toast('Backup downloaded', 'check');
       };
+      if (g('#dAcct')) g('#dAcct').onclick = () => D.confirmSheet({ title: 'Delete your DRIVE account?', body: 'Your profile, profile pictures, friends, convoys, VIN registrations and verification photos are permanently deleted from the DRIVE network. Road reports you made stay anonymous until they expire. This cannot be undone.', ok: 'Delete account', danger: true }, async () => {
+        try { await D.net.deleteAccount(); D.toast('Account deleted', 'check'); api.refresh(); D.refreshTab(); }
+        catch (e) { D.err('delete account', e); D.toast('Couldn\'t delete the account: ' + (e.message || 'network error') + '. Try again.', 'warn'); }
+      });
       g('#dWipe').onclick = () => D.confirmSheet({ title: 'Delete everything?', body: 'Vehicles, photos, drives, runs, posts and settings on this device are erased. This cannot be undone.', ok: 'Delete all', danger: true }, () => { D.store.wipe(); D.store2.wipeCells(); D.boot(); });
     } });
   }
@@ -248,7 +264,7 @@
         it('Search & routing', 'Photon (OpenStreetMap) for search and the public OSRM demo server for routes, in the hosted version only. Route lines only, no turn-by-turn voice guidance.') +
         it('Performance timing', 'Phone GPS at about 1 Hz, with interpolation and stated uncertainty. Not equivalent to dedicated 10–25 Hz meters. Closed courses only.') +
         it('Vehicle data', 'The vehicle catalog comes from the US EPA / DOE fuel economy dataset (US-market cars from 1984), NHTSA vPIC for VIN decoding and model lists, and Wikipedia for generations. Each figure shows where it came from. Coverage outside the US market is limited. Live engine data needs a supported OBD-II adapter and the native app; until then it shows as unavailable.') +
-        it('Community', 'No accounts or server yet. Posts, convoys and meets are stored on this phone. Demo people exist only in demo mode.') +
+        it('Community', 'Posts, convoys and meets you create are stored on this phone. Running a convoy with other drivers needs the DRIVE network (' + esc(D.net.label()) + '). Demo people exist only in demo mode.') +
         it('Photos', 'Your photos always take priority. Reference photos come from Wikimedia Commons under their stated licences, credited on the image; otherwise DRIVE shows an illustration.') +
         '</div><p class="tiny dim3" style="margin:14px 2px 0">Map data © OpenStreetMap contributors · Tiles: OpenFreeMap / OpenMapTiles · MapLibre GL JS (BSD-3-Clause).</p>' +
         (D.PHOTOS && Object.keys(D.PHOTOS).length ? '<div class="sec"><div class="sech"><h2>Photo credits</h2></div><p class="tiny dim3" style="margin:0 2px 10px">Reference photos of each model, from Wikimedia Commons. They show the model, not any owner\'s car. Most have had their background replaced with a studio backdrop (marked “edited”); they keep their original licences.</p><div class="list">' + Object.keys(D.PHOTOS).sort().map(id => { const P = D.PHOTOS[id], v = D.vById(id); return '<a class="li" href="' + esc(P.u) + '" target="_blank" rel="noopener"><div class="grow"><div class="t" style="font-size:14px">' + esc(v ? v.make + ' ' + v.model + (v.trim && v.trim !== 'Base' ? ' ' + v.trim : '') : id) + '</div><div class="s">' + esc(P.a) + ' · ' + esc(P.l) + '</div></div></a>'; }).join('') + '</div></div>' : '') + '<div style="height:30px"></div></div>';

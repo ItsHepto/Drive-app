@@ -135,10 +135,23 @@
     try { if (N.status === 'on') await rpc('live_stop'); } catch (e) { }
     saveSess(null); N.me = null; N.profile = null; if (D.S.net) { D.S.net.joined = false; D.save(); } set('signedout');
   }
+  // App Store rule: people who can make an account must be able to delete it from inside the app.
+  // Removes the user's pictures from both buckets, then the server deletes the login and everything tied to it.
+  async function deleteAccount() {
+    await token(); const me = sess && sess.uid; if (!me) throw new Error('Not signed in');
+    for (const b of ['avatars', 'verify']) {
+      try { const L = await http('/storage/v1/object/list/' + b, { json: { prefix: me, limit: 1000, offset: 0 } }); await removeFiles(b, (L || []).filter(f => f && f.name).map(f => me + '/' + f.name)); }
+      catch (e) { D.err('delete files ' + b, e); }
+    }
+    await rpc('delete_account');
+    saveSess(null); N.me = null; N.profile = null;
+    if (D.S.net) { D.S.net = Object.assign({}, D.S.net, { joined: false, bannerUrl: null, avatarUrl: null }); D.save(); }
+    set('signedout');
+  }
   function setServer(url, key) { if (url) localStorage.setItem(OK, JSON.stringify({ url: url.trim().replace(/\/+$/, ''), key: key.trim() })); else localStorage.removeItem(OK); saveSess(null); start(); }
   const on = () => N.status === 'on';
   const label = () => ({ off: 'Off', demo: 'Demo data', unconfigured: 'Not set up yet', sandbox: 'Unavailable in this preview', signedout: 'Not joined', connecting: 'Connecting…', on: 'Connected', error: 'Connection problem' })[N.status] || N.status;
 
-  Object.assign(N, { cfg, configured, sandboxed, start, join, leave, rpc, upload, removeFiles, signedUrl, publicUrl, getProfile, syncProfile, uploadAvatar, syncPics, setServer, on, label, subscribe: f => { N.subs.add(f); return () => N.subs.delete(f); } });
+  Object.assign(N, { cfg, configured, sandboxed, start, join, leave, rpc, upload, removeFiles, signedUrl, publicUrl, getProfile, syncProfile, uploadAvatar, syncPics, deleteAccount, setServer, on, label, subscribe: f => { N.subs.add(f); return () => N.subs.delete(f); } });
   D.net = N;
 })(window.D);

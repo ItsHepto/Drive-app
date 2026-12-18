@@ -11,7 +11,7 @@
   function render() {
     const S = D.S, el = D.$('#scr-perf');
     let h = '<div class="ph"><div class="grow"><h1>Performance</h1><div class="sub">Closed-course timing and the numbers behind your car</div></div><div class="acts">' + (S.demo ? '<span class="demo-flag">DEMO</span>' : '') + '</div></div>';
-    h += '<div class="' + W + '"><div class="tabs" id="pfTabs">' + [['runs', 'My runs'], ['explore', 'Explore'], ['rank', 'Rankings'], ['cmp', 'Compare'], ['dev', 'Devices']].map(([k, n]) => '<button data-v="' + k + '" class="' + (view === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div><div id="pfBody" style="margin-top:20px"></div></div>';
+    h += '<div class="' + W + '"><div class="seg ptabs" id="pfTabs" style="margin-top:4px">' + [['runs', 'My runs'], ['explore', 'Explore'], ['rank', 'Rankings'], ['cmp', 'Compare']].map(([k, n]) => '<button data-v="' + k + '" class="' + (view === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div><div id="pfBody" style="margin-top:18px"></div></div>';
     el.innerHTML = h;
     el.querySelectorAll('#pfTabs button').forEach(b => b.onclick = () => { view = b.dataset.v; render(); });
     const body = el.querySelector('#pfBody');
@@ -30,14 +30,16 @@
     h += '<div class="g2" style="margin-top:10px"><button class="btn ghost sm" data-act="perfImport">' + D.ic('upload') + 'Import log</button><button class="btn ghost sm" data-act="perfManual">' + D.ic('edit') + 'Enter a time</button></div>';
     // PBs
     const tests = P().TESTS.filter(T => runs.some(r => r.results[T.id] && !r.results[T.id].lift));
-    if (tests.length) h += '<div class="sec"><div class="sech"><h2>Personal bests</h2><span class="dim small">All builds</span></div><div class="list">' + tests.map(T => { const m = D.garage.best(runs, T.id); const bn = (car.builds || []).find(x => x.id === m.run.build); return '<button class="li" data-act="openRun" data-id="' + m.run.id + '"><div class="grow"><div class="t">' + T.n + '</div><div class="s">' + esc((bn ? bn.name : '') + ' · ' + P().SRC[m.run.src].n + ' · ' + D.f2.dateS(m.run.t)) + '</div></div><div class="v num" style="color:var(--ink);font-size:17px;font-weight:600">' + P().fmtRes(m.r, T) + '</div>' + D.ic('chev', 'chev') + '</button>'; }).join('') + '</div></div>';
+    const pbRow = T => { const m = D.garage.best(runs, T.id); const bn = (car.builds || []).find(x => x.id === m.run.build); return '<button class="li" data-act="openRun" data-id="' + m.run.id + '"><div class="grow"><div class="t">' + T.n + '</div><div class="s">' + esc((bn ? bn.name : '') + ' · ' + P().SRC[m.run.src].n + ' · ' + D.f2.dateS(m.run.t)) + '</div></div><div class="v num" style="color:var(--ink);font-size:17px;font-weight:600">' + P().fmtRes(m.r, T) + '</div>' + D.ic('chev', 'chev') + '</button>'; };
+    if (tests.length) h += '<div class="sec"><div class="sech"><h2>Personal bests</h2><span class="dim small">All builds</span></div><div class="list">' + tests.slice(0, 4).map(pbRow).join('') + '</div>' + (tests.length > 4 ? '<details class="more"><summary>' + (tests.length - 4) + ' more</summary><div class="list" style="margin-top:8px">' + tests.slice(4).map(pbRow).join('') + '</div></details>' : '') + '</div>';
     // build progression
     const builds = (car.builds || []).filter(bd => runs.some(r => r.build === bd.id && r.results['0-60'] && !r.results['0-60'].lift));
     if (builds.length > 1) {
       const mx = Math.max(...builds.map(bd => D.garage.best(runs.filter(r => r.build === bd.id), '0-60').r.val));
       h += '<div class="sec"><div class="sech"><h2>Build progression</h2><span class="dim small">Best 0–60</span></div><div class="bars">' + builds.map(bd => { const m = D.garage.best(runs.filter(r => r.build === bd.id), '0-60'); return '<div class="b"><span>' + esc(bd.name) + '</span><i style="width:' + (m.r.val / mx * 100) + '%;' + (bd.id === b.id ? '' : 'opacity:.45') + '"></i><span class="v">' + P().fmtRes(m.r, P().tById('0-60')) + '</span></div>'; }).join('') + '</div><p class="tiny dim3" style="margin:8px 0 0">Compare like with like: differences smaller than the ± shown on each run are within measurement uncertainty.</p></div>';
     }
-    h += '<div class="sec"><div class="sech"><h2>Runs</h2></div>' + (runs.length ? runs.slice(0, 20).map(runRow).join('') : '<p class="dim small" style="margin:0">Your timed runs appear here.</p>') + '</div>';
+    h += '<div class="sec"><div class="sech"><h2>Runs</h2></div>' + (runs.length ? runs.slice(0, 5).map(runRow).join('') + (runs.length > 5 ? '<details class="more"><summary>' + (runs.length - 5) + ' older runs</summary>' + runs.slice(5, 40).map(runRow).join('') + '</details>' : '') : '<p class="dim small" style="margin:0">No runs yet. Start a timing session at a track day or closed course, or enter a time from a slip or meter.</p>') + '</div>';
+    h += '<div class="list" style="margin-top:22px">' + '<button class="li" data-act="pDevices"><div class="lic">' + D.ic('bt') + '</div><div class="grow"><div class="t">Timing devices</div><div class="s">Phone GPS, external GPS, OBD-II, imports</div></div>' + D.ic('chev', 'chev') + '</button></div>';
     h += '<div class="sec" style="margin-bottom:10px"><div class="note">' + D.ic('info') + '<span>Use timing only on a closed course or at a sanctioned event, never on public roads. Browser GPS updates about once per second, so results show their uncertainty and are less precise than dedicated 10–25 Hz performance meters.</span></div></div>';
     el.innerHTML = h;
   }

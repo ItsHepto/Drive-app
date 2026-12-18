@@ -727,3 +727,18 @@ revoke all on function public.vin_hash(text) from public, anon, authenticated;
 revoke all on function public.vin_decode(text) from public, anon, authenticated;
 revoke all on function public.vin_relevel(uuid) from public, anon, authenticated;
 revoke all on function public.vin_level(uuid, text, text, smallint) from public, anon;
+
+-- ============ account deletion (required for App Store apps that let people sign up) ============
+-- Deletes the signed-in user's login. Everything that references their profile (friends, convoys, live position,
+-- VIN registrations, verifications, submissions) is removed by "on delete cascade"; their road reports stay
+-- anonymous until they expire. The app deletes the user's own pictures from storage before calling this.
+create or replace function public.delete_account() returns void language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Not signed in'; end if;
+  delete from public.vin_attempts where user_id = me;
+  delete from public.vin_transfers where from_user = me or to_user = me;
+  delete from auth.users where id = me;
+end $$;
+revoke all on function public.delete_account() from public, anon;
+grant execute on function public.delete_account() to authenticated;

@@ -84,12 +84,21 @@
       else if (tab === 'profile') D.profile.render();
     } catch (e) { D.err('render ' + tab, e); D.$('#scr-' + tab).innerHTML = '<div class="empty" style="padding-top:120px"><h3>Something went wrong</h3><p>' + D.esc(e.message) + '</p></div>'; }
   }
+  D.on('goDrive', () => go('drive'));
+  D.on('goAddCar', () => { go('garage'); D.garage.addCar(); });
   function refreshTab() { render(D.curTab); D.ui.refreshPages(); }
   function applyTheme() {
     const t = D.S.settings.theme, dark = t === 'auto' ? !matchMedia('(prefers-color-scheme: light)').matches : t !== 'light';
     document.documentElement.setAttribute('data-app-theme', dark ? 'dark' : 'light');
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#000000' : '#f4f4f2';
     if (D.drive.V.M) D.drive.V.M.setTheme();
+    applyText();
+  }
+  // text size: 'auto' follows the iPhone's Text Size setting (read through the system body font), or a fixed step
+  function sysText() { const p = document.createElement('p'); p.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden'; p.textContent = 'x'; document.body.appendChild(p); const fs = parseFloat(getComputedStyle(p).fontSize) || 17; p.remove(); return /-apple-system-body/.test(p.style.font) || CSS.supports('font', '-apple-system-body') ? fs / 17 : 1; }
+  function applyText() {
+    const v = D.S.settings.textSize || 'auto', z = v === 'auto' ? Math.min(1.3, Math.max(1, Math.round(sysText() * 20) / 20)) : (+v || 1);
+    const r = document.documentElement; if (z > 1.001) { r.setAttribute('data-tz', ''); r.style.setProperty('--tz', z); } else { r.removeAttribute('data-tz'); r.style.removeProperty('--tz'); }
   }
   function setDemo(on) {
     if (!!D.S.demo === !!on) return;
@@ -113,6 +122,12 @@
   // installable app shell: only where service workers are permitted (the hosted version)
   if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window && !/claude|anthropic|usercontent/.test(location.hostname)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => D.err('sw', e)));
+    // a new version finished downloading: switch to it right away if the app just opened, otherwise the next time
+    // DRIVE comes back to the screen. Never while a drive is being recorded.
+    const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let pending = false;
+    const reloadIfQuiet = () => { if (!pending || (D.rec && D.rec.state.on) || (D.perf && D.perf.session && !['idle', 'done'].includes(D.perf.session.state))) return; pending = false; location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; pending = true; if (Date.now() - t0 < 10000) reloadIfQuiet(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadIfQuiet(); });
   }
 
   Object.assign(D, { boot, go, refreshTab, refreshTabbar, applyTheme, setDemo, real: () => real });

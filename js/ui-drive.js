@@ -74,7 +74,10 @@
         h += '</div>';
       }
       h += '<button class="btn block" id="lhGo" style="margin-top:18px"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Asking for location…' : got ? 'Done' : 'Try again') + '</button><p class="tiny dim3" style="margin:12px 2px 30px">DRIVE only uses your location while it is open, to show you on the map and record drives you start.</p>';
+      if (!got && !busy) h += '<button class="btn line block" id="lhCp" style="margin:-18px 0 30px">' + D.ic('copy') + 'Copy these details</button>';
       body.innerHTML = h;
+      const cp = body.querySelector('#lhCp');
+      if (cp) cp.onclick = () => D.copyText(['DRIVE location check', 'Permission: ' + perm, 'Last answer: ' + (e ? 'code ' + e.code + ' after ' + e.ms + ' ms' + (e.msg ? ' (' + e.msg + ')' : '') : 'not asked yet'), 'Opened as: ' + (sa ? 'Home Screen app' : 'Safari tab'), 'Secure page: ' + (window.isSecureContext ? 'yes' : 'no'), 'Browser: ' + navigator.userAgent].join('\n'));
       body.querySelector('#lhGo').onclick = async () => {
         if (got) { s.close(); return; }
         paint(null, true); const res = await D.gps.probe(); await paint(res);
@@ -135,21 +138,22 @@
     }
     if (R.on) return renderLive(peek, body);
     if (V.route) return renderRoute(peek, body);
-    const odo = D.st.odometer(car), b = D.st.currentBuild(car);
+    const odo = D.st.odometer(car), b = D.st.currentBuild(car); startList();
     peek.innerHTML = '<button class="vrow" data-act="openCar" data-id="' + car.id + '">' + D.ui.carImg({ car, cls: 'thumb' }) + '<div class="grow"><div class="nm">' + esc(D.st.carName(car)) + '</div><div class="s">' + (odo != null ? D.fmt.n(odo) + ' mi · ' : '') + esc(b.name) + (S.cars.length > 1 ? ' · <span style="color:var(--acc)">Switch</span>' : '') + '</div></div>' + D.ic('chev', 'chev') + '</button>' +
-      '<div style="display:grid;grid-template-columns:1fr auto;gap:10px"><button class="btn block startbtn" data-act="startDrive"><span class="dot"></span>Start drive</button><button class="btn ghost startbtn" data-act="planRoute" aria-label="Plan a route" style="width:56px;padding:0">' + D.ic('route') + '</button></div>';
+      '<div style="display:grid;grid-template-columns:1fr auto;gap:10px"><button class="btn block startbtn" data-act="startDrive"><span class="dot"></span>Start drive</button><button class="btn ghost startbtn" data-act="planRoute" aria-label="Plan a route" style="width:56px;padding:0">' + D.ic('route') + '</button></div>' + (V.gsN ? '<button class="gschip" data-act="gsOpen">' + D.ic('flag') + '<span>Getting started · ' + V.gsN + '</span>' + D.ic('chev', 'chev') + '</button>' : '');
     body.innerHTML = dashboard();
     requestAnimationFrame(measurePeek);
   }
   function dashboard() {
     const S = D.S, wk = D.st.weekTrips(), tw = D.st.totals(wk), first = !S.trips.length;
     let h = '';
+    h += startList();
     if (first) {
-      h += '<div class="sec" style="margin-top:22px"><div class="sech"><h2>How recording works</h2></div><div class="list plain">' +
+      h += '<details class="more" style="margin-top:18px"><summary>How recording works</summary><div class="list plain">' +
         li('locate', 'Tap Start drive when you set off', 'DRIVE records with your phone\'s GPS while this screen is open.') +
         li('lock', 'Keep DRIVE on screen', 'iPhone browsers pause GPS when the screen locks or another app is open. Mount the phone; DRIVE asks to keep the screen awake.') +
-        li('shield', 'Stays on this device', 'Trips are saved locally. Nothing is shared unless you choose to.') + '</div>' +
-        (!S.demo ? '<button class="btn line block" style="margin-top:14px" data-act="demoOn">Try it with demo data first</button>' : '') + '</div>';
+        li('shield', 'Stays on this device', 'Trips are saved locally. Nothing is shared unless you choose to.') + '</div></details>' +
+        (!S.demo ? '<button class="btn line block" style="margin-top:14px" data-act="demoOn">Try it with demo data first</button>' : '');
     } else {
       const days = []; const d0 = new Date(); d0.setHours(0, 0, 0, 0);
       for (let i = 6; i >= 0; i--) { const s = d0.getTime() - i * 864e5, e = s + 864e5; days.push({ l: new Date(s).toLocaleDateString('en-US', { weekday: 'narrow' }), v: S.trips.filter(t => t.t0 >= s && t.t0 < e).reduce((a, t) => a + t.dist, 0) }); }
@@ -161,14 +165,22 @@
     }
     // coming up
     const up = comingUp();
-    if (up.length) h += '<div class="sec"><div class="sech"><h2>Coming up</h2></div><div class="list">' + up.join('') + '</div></div>';
-    // quick actions
-    h += '<div class="sec"><div class="sech"><h2>Quick actions</h2></div><div class="list">' +
-      li('timer', 'Start a performance session', 'Closed courses only', 'goPerf') + li('convoy', 'Create a convoy', 'Plan a group drive', 'newConvoy') + li('wrench', 'Add a modification', 'Log it to your build sheet', 'addMod') + li('route', 'Plan a route', 'Search a destination', 'planRoute') + '</div></div>';
-    if (S.places.saved.length) h += '<div class="sec"><div class="sech"><h2>Saved places</h2></div><div class="list">' + S.places.saved.slice(0, 5).map(p => '<button class="li" data-act="goPlace" data-id="' + p.id + '"><div class="lic">' + D.ic('pin') + '</div><div class="grow"><div class="t">' + esc(p.name) + '</div></div>' + D.ic('chev', 'chev') + '</button>').join('') + '</div></div>';
-    const car = D.st.car(), mods = (car.mods || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 2);
-    if (mods.length) h += '<div class="sec"><div class="sech"><h2>Recent build updates</h2><button class="lnk" data-act="openCar" data-id="' + car.id + '">Build sheet</button></div><div class="list">' + mods.map(m => '<div class="li"><div class="lic">' + D.ic('wrench') + '</div><div class="grow"><div class="t">' + esc(m.name) + '</div><div class="s">' + esc(m.cat || '') + (m.date ? ' · ' + D.f2.dateS(m.date) : '') + '</div></div></div>').join('') + '</div></div>';
+    if (up.length) h += '<div class="sec"><div class="sech"><h2>Coming up</h2></div><div class="list">' + up.slice(0, 2).join('') + '</div></div>';
+    if (S.places.saved.length) h += '<div class="sec"><div class="sech"><h2>Saved places</h2></div><div class="list">' + S.places.saved.slice(0, 3).map(p => '<button class="li" data-act="goPlace" data-id="' + p.id + '"><div class="lic">' + D.ic('pin') + '</div><div class="grow"><div class="t">' + esc(p.name) + '</div></div>' + D.ic('chev', 'chev') + '</button>').join('') + '</div></div>';
     return h;
+  }
+  // getting started: four steps, ticked off from real data; hidden in demo mode, once done, or when dismissed
+  function startList() {
+    const S = D.S; V.gsN = ''; if (S.demo || S.seen.gsHide) return '';
+    const pr = S.profile, steps = [
+      ['car', 'Add your car', 'Pick it from the database', !!S.cars.length, 'goAddCar'],
+      ['locate', 'Allow location', 'So DRIVE can record your drives', !!S.seen.gotFix, 'gsLoc'],
+      ['drive', 'Record your first drive', 'Half a mile or more starts your streak', S.trips.some(t => !t.demo), 'startDrive'],
+      ['user', 'Set up your profile', 'Name and photo, for friends and share cards', !!(pr.name && pr.photo), 'gsProfile']];
+    const n = steps.filter(x => x[3]).length; if (n === steps.length) return ''; V.gsN = n + ' of ' + steps.length;
+    return '<div class="sec gs" style="margin-top:20px"><div class="sech"><h2>Getting started</h2><span class="dim small">' + n + ' of ' + steps.length + '</span></div><div class="bar" style="margin:0 0 10px"><i style="width:' + n / steps.length * 100 + '%"></i></div><div class="list">' +
+      steps.map(([i, t, sub, done, act]) => done ? '<div class="li gsd"><div class="lic ok">' + D.ic('check') + '</div><div class="grow"><div class="t">' + t + '</div></div></div>' : '<button class="li" data-act="' + act + '"><div class="lic">' + D.ic(i) + '</div><div class="grow"><div class="t">' + t + '</div><div class="s">' + sub + '</div></div>' + D.ic('chev', 'chev') + '</button>').join('') +
+      '</div><button class="lnk small" data-act="gsHide" style="margin:10px 2px 0;color:var(--ink3)">Hide this list</button></div>';
   }
   function comingUp() {
     const S = D.S, out = [], now = Date.now();
@@ -305,6 +317,10 @@
   D.on('goPlace', t => { const p = D.S.places.saved.find(x => x.id === t.dataset.id); if (p) preview(p); });
   D.on('recPause', () => { D.rec.pause(); renderDrawer(); });
   D.on('demoOn', () => D.setDemo(true));
+  D.on('gsLoc', () => locHelp());
+  D.on('gsOpen', () => setOpen(true));
+  D.on('gsHide', () => { D.S.seen.gsHide = 1; D.save(); renderDrawer(); });
+  D.on('gsProfile', () => { D.go('profile'); setTimeout(() => { const b = D.$('#ppEdit'); b && b.click(); }, 60); });
 
   D.drive = {
     show() { if (!V.built) build(); renderDrawer(); setOpen(V.open); setTimeout(() => { V.M && V.M.resize(); measurePeek(); }, 60); },

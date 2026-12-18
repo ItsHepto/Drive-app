@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>DRIVE · Privacy policy</title>
+<link rel="icon" href="icon.png">
+<style>
+:root{color-scheme:dark light}
+body{margin:0;background:#000;color:#f2f2f0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Inter Tight",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+@media (prefers-color-scheme:light){body{background:#f4f4f2;color:#111}a{color:#0a64d8}.box{background:#fff!important}}
+main{max-width:680px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 28px) 22px 60px}
+h1{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:0 0 4px}h2{font-size:19px;margin:32px 0 6px}
+p,li{color:inherit;opacity:.88}ul{padding-left:20px}li{margin:6px 0}
+.d{opacity:.55;font-size:14px;margin:0 0 22px}a{color:#4ea1ff}
+.box{background:#141414;border-radius:14px;padding:14px 18px;margin:18px 0}
+.back{display:inline-block;margin-bottom:18px;font-weight:600;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">‹ Back to DRIVE</a>
+<h1>Privacy policy</h1>
+<p class="d">Effective December 17, 2026</p>
+
+<div class="box"><b>Short version:</b> your cars, drives, routes, photos and VINs are stored on your phone. Nothing leaves it unless you turn on a feature that needs to, and you can delete your data and your account from inside the app at any time. DRIVE has no ads, sells nothing about you, and does not track you across other apps or websites.</div>
+
+<h2>What stays on your phone</h2>
+<ul>
+<li>Your vehicles, photos, build sheets, modifications and service records.</li>
+<li>Your recorded drives, including GPS routes, speeds and times, and your timed runs.</li>
+<li>Full VINs. A VIN you type or scan is kept on your phone. If you register a VIN on the DRIVE network, the server keeps only a one-way fingerprint (hash) of it, plus the last four characters for you to recognise it.</li>
+<li>Settings and local usage counts (which screens you open), used only for the diagnostics screen and never sent anywhere.</li>
+</ul>
+<p>This data is in your browser's storage (or the app's storage). Deleting the app, clearing Safari's website data, or using <b>Profile → Settings → Your data → Delete all data on this phone</b> removes it. Backup files you save are kept wherever you put them (for example iCloud Drive).</p>
+
+<h2>Location</h2>
+<ul>
+<li>DRIVE asks for your location to show you on the map, to record drives you start, and to time runs. It uses location only while DRIVE is open on screen.</li>
+<li>Your location history (recorded routes) stays on your phone.</li>
+<li>If you join the DRIVE network <i>and</i> turn on sharing, your current position is sent while you are recording a drive: exact position to friends and convoy members you approved, and an approximate position (about 250 m) to other drivers if you chose that. Other drivers never see a position more than 2 minutes old, and your live position is removed when you stop recording. Sharing is off by default and can be turned off at any time.</li>
+<li>Shared drive cards trim the start and end of the route, and you can set a home zone that is never shown.</li>
+</ul>
+
+<h2>The DRIVE network (optional)</h2>
+<p>Live map, friends, convoys, road reports and VIN registration only work if you join the DRIVE network. When you do, the server stores: your handle and display name, an optional profile picture and banner, your current car's name, your driving streak, friend and convoy membership, road reports you post, and, if you request owner verification, the photos you upload for review (visible only to you and the reviewers). Your recorded drives are <b>not</b> uploaded.</p>
+<p>The server runs on Supabase. You can delete your account at <b>Profile → Settings → Your data → Delete my DRIVE account</b>. This permanently removes your profile, pictures, friends, convoys, VIN registrations and verification photos. Road reports you posted stay without your name until they expire.</p>
+
+<h2>Services DRIVE contacts</h2>
+<p>To work, DRIVE sends some requests to outside services. They receive your device's IP address and the request itself, under their own privacy policies:</p>
+<ul>
+<li><b>OpenFreeMap</b> (map tiles): the map area on screen.</li>
+<li><b>Photon by Komoot</b> (place search): what you type in search.</li>
+<li><b>OSRM public server</b> (routes): start and end points of a route you plan.</li>
+<li><b>NHTSA vPIC</b> (US government VIN decoder): a VIN when you ask DRIVE to decode it.</li>
+<li><b>Wikipedia and Wikimedia Commons</b>: model and generation information and reference photos.</li>
+<li><b>US EPA fueleconomy.gov</b>: vehicle data for the catalog.</li>
+<li><b>GitHub Pages</b>: hosts the app itself.</li>
+</ul>
+
+<h2>Children</h2>
+<p>DRIVE is for licensed drivers and is not directed at children under 13.</p>
+
+<h2>Safety</h2>
+<p>Performance timing is for closed courses and sanctioned events only. DRIVE does not reward speed on public roads.</p>
+
+<h2>Changes and contact</h2>
+<p>If this policy changes, the date at the top changes too. Questions or requests: open an issue at <a href="https://github.com/ItsHepto/Drive-app/issues" rel="noopener">github.com/ItsHepto/Drive-app/issues</a>.</p>
+</main>
+</body>
+</html>

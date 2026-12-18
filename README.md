@@ -49,3 +49,10 @@ Manufacturer logos are the monochrome marks from [Simple Icons](https://simpleic
 - Tapping any badge shows exactly what was checked and what wasn't. A VIN never proves ownership on its own.
 
 The VIN decoder covers vehicles sold in the US best. A VIN shows a car is real and matches what you listed; it isn't a title or registration check.
+
+## Publishing an update
+
+The service worker (`sw.js`) saves the whole app on the phone as one version. After changing any app file,
+change the version string `V` at the top of `sw.js` (for example `drive-v5-1` → `drive-v5-2`) in the same commit;
+otherwise phones keep the saved copy. Phones download the new version in the background and switch to it when
+the app opens or comes back to the screen (never during a recorded drive).
