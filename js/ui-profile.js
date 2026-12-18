@@ -123,7 +123,7 @@
       h += '<div class="list" style="margin-top:18px">' + mi('users', 'Live map & friends', D.net.label() + (D.net.profile && D.net.profile.handle ? ' · @' + D.net.profile.handle : ''), 'netPage') + mi('settings', 'Settings', 'Units, appearance, text size', 'pSettings') + mi('shield', 'Privacy', 'Home zone, plate, sharing', 'pPrivacy') + mi('doc', 'Your data', 'Backup, restore, delete', 'pData') + '</div>';
       h += '<div class="list" style="margin-top:14px">' + mi('bt', 'Connected devices', 'GPS, OBD-II, imports', 'pDevices') + mi('info', 'About & limitations', 'What works where', 'pAbout') + '<a class="li" href="privacy.html" target="_blank" rel="noopener"><div class="lic">' + D.ic('doc') + '</div><div class="grow"><div class="t">Privacy policy</div></div>' + D.ic('chev', 'chev') + '</a></div>';
       h += '<div class="list" style="margin-top:14px"><div class="li"><div class="lic">' + D.ic('play') + '</div><div class="grow"><div class="t">Demo mode</div><div class="s">Sample car, trips and runs, clearly labelled. Your own data is untouched.</div></div>' + D.ui.toggle(S.demo, 'id="ppDemo" aria-label="Demo mode"') + '</div></div>';
-      h += '<p class="tiny dim3" style="text-align:center;margin:26px 0 10px">DRIVE · preview build · <button class="lnk" data-act="pDiag" style="color:var(--ink3);text-decoration:underline">Diagnostics</button></p>';
+      h += '<p class="tiny dim3" style="text-align:center;margin:26px 0 10px">DRIVE · <span class="appver">version …</span> · <button class="lnk" data-act="pDiag" style="color:var(--ink3);text-decoration:underline">Diagnostics</button></p>';
     }
     h += '<div style="height:24px"></div></div>';
     el.innerHTML = h;
@@ -259,12 +259,13 @@
       const cap = D.gps.capability();
       const it = (t, s) => '<div class="li" style="align-items:flex-start"><div class="grow"><div class="t">' + t + '</div><div class="s" style="margin-top:3px">' + s + '</div></div></div>';
       api.body.innerHTML = '<div class="' + W + '"><p class="dim" style="margin:6px 0 18px">DRIVE records real drives with your phone\'s GPS, keeps a showroom-grade record of your cars and times closed-course runs. This is an early web build. Here is exactly what works, and where.</p><div class="list">' +
+        it('App version', '<span class="appver">…</span>') +
         it('GPS on this page', cap.ok === true ? 'Available.' : esc(cap.why || 'Not available here.')) +
         it('Live map, reports &amp; friends', 'Works when the DRIVE network server is connected (' + esc(D.net.label()) + '). Other drivers appear only while they record a drive and chose to share: strangers see an approximate spot (~250 m), friends and convoy members see exact position. Reports come from drivers and can be wrong; they expire automatically.') +
         it('VIN verification', 'VIN check uses NHTSA\'s free public decoder (best for US-market cars). VIN registration makes a VIN unique to one account. Owner verification is a human review of photos. None of these checks legal title or registration.') +
         it('Background recording', 'iPhone browsers pause GPS when the screen locks or you switch apps. Keep DRIVE open and mounted. Gaps are detected and shown on each drive. Reliable background tracking needs a native app.') +
         it('Maps', 'OpenFreeMap vector tiles (OpenStreetMap data) where the network allows. Satellite imagery isn\'t included. In demo mode the map shows Calder, a fictional region.') +
-        it('Search & routing', 'Photon (OpenStreetMap) for search and the public OSRM demo server for routes, in the hosted version only. Route lines only, no turn-by-turn voice guidance.') +
+        it('Search & routing', 'Photon (OpenStreetMap) for search and the public OSRM demo server for routes, in the hosted version only. Turn-by-turn directions and spoken prompts come from that route. No live traffic, so arrival times are estimates. Lane guidance isn\'t available.') +
         it('Performance timing', 'Phone GPS at about 1 Hz, with interpolation and stated uncertainty. Not equivalent to dedicated 10–25 Hz meters. Closed courses only.') +
         it('Vehicle data', 'The vehicle catalog comes from the US EPA / DOE fuel economy dataset (US-market cars from 1984), NHTSA vPIC for VIN decoding and model lists, and Wikipedia for generations. Each figure shows where it came from. Coverage outside the US market is limited. Live engine data needs a supported OBD-II adapter and the native app; until then it shows as unavailable.') +
         it('Community', 'Posts, convoys and meets you create are stored on this phone. Running a convoy with other drivers needs the DRIVE network (' + esc(D.net.label()) + '). Demo people exist only in demo mode.') +

@@ -291,5 +291,15 @@ window.D = window.D || {};
 
   const reduced = () => (D.S && D.S.settings.reducedMotion) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  Object.assign(D, { $, $$, esc, clamp, lerp, uid, rng, hash, dayKey, weekKey, monthKey, fmt, store, save, err, errors, track, ic, haptic, blip, audio, toast, xpFly, sheet, closeAllSheets, confirmSheet, on, copyText, reduced });
+  // the running version = the app-shell cache name the service worker installed (e.g. drive-v6-2 → 6.2)
+  function appVersion() {
+    const show = v => document.querySelectorAll('.appver:not([data-v])').forEach(e => { e.textContent = v; e.dataset.v = 1; });
+    const fmtV = c => 'version ' + c.replace('drive-v', '').replace('-', '.');
+    // without a service worker the page always loads the current files, so sw.js names the running version
+    const fromFile = () => fetch('sw.js', { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/const V = '(drive-v[\d-]+)'/); show(m ? fmtV(m[1]) : 'version unknown'); }).catch(() => show('version unknown'));
+    if (!('caches' in window) || !(navigator.serviceWorker && navigator.serviceWorker.controller)) return fromFile();
+    caches.keys().then(k => { const c = k.filter(n => /^drive-v\d/.test(n)).sort().pop(); c ? show(fmtV(c)) : fromFile(); }).catch(fromFile);
+  }
+  new MutationObserver(() => { if (document.querySelector('.appver:not([data-v])')) appVersion(); }).observe(document.documentElement, { childList: true, subtree: true });
+  Object.assign(D, { appVersion, $, $$, esc, clamp, lerp, uid, rng, hash, dayKey, weekKey, monthKey, fmt, store, save, err, errors, track, ic, haptic, blip, audio, toast, xpFly, sheet, closeAllSheets, confirmSheet, on, copyText, reduced });
 })(window.D);
