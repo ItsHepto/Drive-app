@@ -4,13 +4,13 @@
    whole new version in the background, and the page reloads into it at a quiet moment.
    Reference photos are kept across versions. Catalog data is fetched fresh, with the saved copy as a fallback.
    Map tiles, search and other sites are not cached here. */
-const V = 'drive-v5-9';
+const V = 'drive-v6-0';
 const IMG = 'drive-img-1';
 const SHELL = ['./', 'index.html', 'privacy.html', 'app.css', 'manifest.json', 'icon.png', 'fonts/fonts.css',
   'fonts/InterTight-6c70c77f.woff2', 'fonts/InterTight-8a39ba5e.woff2',
   'img/sil/sedan.png', 'img/sil/hatch.png', 'img/sil/wagon.png', 'img/sil/suv.png', 'img/sil/offroad.png', 'img/sil/truck.png', 'img/sil/van.png', 'img/sil/sports.png',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
-  'js/util.js', 'js/logos.js', 'js/vehicles.js', 'js/wikigen.js', 'js/vds.js', 'js/carart.js', 'js/physics.js', 'js/world.js', 'js/geo.js', 'js/state.js', 'js/gps.js', 'js/perf.js', 'js/demo.js', 'js/mapview.js', 'js/ui-core.js', 'js/photos.js', 'js/config.js', 'js/net.js', 'js/verify.js', 'js/ui-drive.js', 'js/social.js', 'js/cockpit.js', 'js/ui-garage.js', 'js/vinscan.js', 'js/ui-add.js', 'js/ui-cat.js', 'js/ui-perf.js', 'js/ui-community.js', 'js/ui-profile.js', 'js/onboard.js', 'js/main.js'];
+  'js/util.js', 'js/logos.js', 'js/vehicles.js', 'js/wikigen.js', 'js/vds.js', 'js/carart.js', 'js/physics.js', 'js/world.js', 'js/geo.js', 'js/state.js', 'js/gps.js', 'js/perf.js', 'js/demo.js', 'js/mapview.js', 'js/ui-core.js', 'js/photos.js', 'js/config.js', 'js/net.js', 'js/verify.js', 'js/ui-drive.js', 'js/social.js', 'js/cockpit.js', 'js/nav.js', 'js/ui-garage.js', 'js/vinscan.js', 'js/ui-add.js', 'js/ui-cat.js', 'js/ui-perf.js', 'js/ui-community.js', 'js/ui-profile.js', 'js/onboard.js', 'js/main.js'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' skips the browser's HTTP cache, so every file in this version comes straight from the server

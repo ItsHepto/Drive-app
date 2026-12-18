@@ -71,6 +71,7 @@
     });
     V.M.setMarkers(out);
     const CM = D.cockpit && D.cockpit.map && D.cockpit.map(); if (CM && CM.setMarkers) CM.setMarkers(out.map(o => Object.assign({}, o, { onTap: o.id[0] === 'r' ? o.onTap : null })));
+    const NM = D.nav && D.nav.map && D.nav.map(); if (NM && NM.setMarkers) NM.setMarkers(out.map(o => Object.assign({}, o, { onTap: o.id[0] === 'r' ? o.onTap : null })));
     chip();
   }
   function chip() {

@@ -33,10 +33,11 @@
     const ml = window.maplibregl;
     const M = { kind: 'gl', data: { lines: [], pts: [], heat: [], me: null }, tapFns: [], moveFns: [], followOn: false };
     const c = opts.center || { lat: 39.5, lon: -98.35 };
-    const map = new ml.Map({ container: el, style: STYLES[theme()], center: [c.lon, c.lat], zoom: opts.zoom != null ? opts.zoom : 3, bearing: 0, attributionControl: false, pitchWithRotate: false, touchPitch: false, dragRotate: true, maxPitch: 0, fadeDuration: 120 });
+    const th0 = opts.theme || theme();
+    const map = new ml.Map({ container: el, style: STYLES[th0], center: [c.lon, c.lat], zoom: opts.zoom != null ? opts.zoom : 3, bearing: 0, attributionControl: false, pitchWithRotate: false, touchPitch: false, dragRotate: true, maxPitch: opts.nav ? 60 : 0, fadeDuration: 120 });
     map.touchZoomRotate.enableRotation();
     map.addControl(new ml.AttributionControl({ compact: true, customAttribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' }), 'bottom-left');
-    M.map = map; M.styleName = theme();
+    M.map = map; M.styleName = th0;
     const meEl = document.createElement('div'); meEl.className = 'me-dot'; meEl.innerHTML = '<i class="cone"></i><i class="acc"></i><b></b>';
     const meMk = new ml.Marker({ element: meEl, rotationAlignment: 'map' });
     let meAdded = false;
@@ -46,7 +47,7 @@
       map.addSource('d-lines', { type: 'geojson', data: fc([]) });
       map.addSource('d-pts', { type: 'geojson', data: fc([]) });
       map.addLayer({ id: 'd-heat', type: 'heatmap', source: 'd-heat', paint: { 'heatmap-weight': ['get', 'w'], 'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 8, 6, 15, 22], 'heatmap-opacity': .75, 'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0,0,0,0)', .2, 'rgba(47,125,255,.35)', .5, 'rgba(47,125,255,.7)', .8, 'rgba(120,190,255,.9)', 1, '#ffffff'] } });
-      map.addLayer({ id: 'd-lines-case', type: 'line', source: 'd-lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': 'rgba(0,0,0,.55)', 'line-width': ['+', ['get', 'w'], 3], 'line-opacity': ['get', 'op'] } });
+      map.addLayer({ id: 'd-lines-case', type: 'line', source: 'd-lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'case'], 'line-width': ['+', ['get', 'w'], ['get', 'cw']], 'line-opacity': ['get', 'op'] } });
       map.addLayer({ id: 'd-lines', type: 'line', source: 'd-lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'], 'line-opacity': ['get', 'op'] } });
       map.addLayer({ id: 'd-pts', type: 'circle', source: 'd-pts', paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
       map.addLayer({ id: 'd-pts-lbl', type: 'symbol', source: 'd-pts', layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': M.styleName === 'light' ? '#111' : '#fff', 'text-halo-color': M.styleName === 'light' ? '#fff' : '#000', 'text-halo-width': 1.4 } });
@@ -64,13 +65,13 @@
     function push() {
       if (!map.getSource('d-lines')) return;
       const d = M.data;
-      map.getSource('d-lines').setData(fc(d.lines.filter(l => l.pts.length > 1).map(l => ({ type: 'Feature', properties: { color: l.color || '#2f7dff', w: l.w || 4, op: l.op == null ? 1 : l.op }, geometry: { type: 'LineString', coordinates: l.pts.map(p => [p.lon, p.lat]) } }))));
+      map.getSource('d-lines').setData(fc(d.lines.filter(l => l.pts.length > 1).map(l => ({ type: 'Feature', properties: { color: l.color || '#2f7dff', w: l.w || 4, op: l.op == null ? 1 : l.op, case: l.case || 'rgba(0,0,0,.55)', cw: l.cw || 3 }, geometry: { type: 'LineString', coordinates: l.pts.map(p => [p.lon, p.lat]) } }))));
       map.getSource('d-pts').setData(fc(d.pts.map(p => ({ type: 'Feature', properties: { id: p.id, label: p.label || '', color: p.color || '#2f7dff' }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }))));
       map.getSource('d-heat').setData(fc((d.heat || []).map(h => ({ type: 'Feature', properties: { w: h.w || 1 }, geometry: { type: 'Point', coordinates: [h.lon, h.lat] } }))));
     }
     M.setData = d => { Object.assign(M.data, d); push(); if ('me' in d) setMe(d.me); };
     function setMe(me) {
-      if (!me) { if (meAdded) { meMk.remove(); meAdded = false; } return; }
+      if (!me || M.hideMe) { if (meAdded) { meMk.remove(); meAdded = false; } return; }
       meMk.setLngLat([me.lon, me.lat]); if (!meAdded) { meMk.addTo(map); meAdded = true; }
       meEl.classList.toggle('hdg', me.hdg != null); meEl.style.setProperty('--h', (me.hdg || 0) + 'deg');
       const mpp = 156543.03 * Math.cos(me.lat * Math.PI / 180) / Math.pow(2, map.getZoom());
@@ -85,7 +86,11 @@
     M.bearing = () => map.getBearing();
     M.zoom = () => map.getZoom();
     M.center = () => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; };
-    M.setTheme = () => { const t = theme(); if (t === M.styleName) return; M.styleName = t; map.setStyle(STYLES[t]); };
+    M.setTheme = t => { t = t || opts.theme || theme(); if (t === M.styleName) return; M.styleName = t; map.setStyle(STYLES[t]); };
+    // navigation camera: heading-up, tilted, with the vehicle low on screen (fy = fraction of height)
+    M.nav = (on, fy) => { M.navOn = !!on; M.hideMe = !!on; M.fy = fy || .68; if (!on) map.easeTo({ pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 400 }); if (meAdded && on) { meMk.remove(); meAdded = false; } };
+    M.navCam = (c, hdg, z, ms) => { const h = el.clientHeight || 600; map.easeTo({ center: [c.lon, c.lat], bearing: hdg == null ? map.getBearing() : hdg, zoom: z, pitch: 52, padding: { top: Math.max(0, (2 * M.fy - 1) * h), bottom: 0, left: 0, right: 0 }, duration: ms, easing: t => t }); };
+    M.overview = (pts, pad) => { if (!pts.length) return; const b = D.geo.bbox(pts); map.fitBounds([[b.w, b.s], [b.e, b.n]], { padding: pad || 60, pitch: 0, bearing: 0, duration: 700, maxZoom: 16 }); };
     M.onTap = fn => M.tapFns.push(fn); M.onMove = fn => M.moveFns.push(fn);
     const mk = new Map();
     M.setMarkers = list => {
@@ -125,31 +130,32 @@
     return (demoBase = { ox, oy, K, byType, land, lake, towns, names });
   }
   function canvasMap(el, opts, demo) {
-    el.innerHTML = ''; const cv = document.createElement('canvas'); cv.className = 'mv-canvas'; el.appendChild(cv);
+    el.innerHTML = ''; const stage = document.createElement('div'); stage.className = 'mv-stage'; el.appendChild(stage); const cv = document.createElement('canvas'); cv.className = 'mv-canvas'; stage.appendChild(cv);
     const tag = document.createElement('div'); tag.className = 'mv-tag'; el.appendChild(tag);
     tag.textContent = demo ? 'Demo map · fictional region' : 'Basemap offline here · your recorded data only';
     const ctx = cv.getContext('2d');
-    const mkLayer = document.createElement('div'); mkLayer.className = 'mv-mks'; el.appendChild(mkLayer);
+    const mkLayer = document.createElement('div'); mkLayer.className = 'mv-mks'; stage.appendChild(mkLayer);
     const mks = new Map();
-    const M = { kind: 'canvas', data: { lines: [], pts: [], heat: [], me: null }, tapFns: [], moveFns: [], followOn: false, headingUp: false };
+    const M = { kind: 'canvas', data: { lines: [], pts: [], heat: [], me: null }, tapFns: [], moveFns: [], followOn: false, headingUp: false, fy: .5, th: opts.theme || null };
+    const TH = () => M.th || theme();
     const c0 = opts.center || (demo ? D.demo.toLL(19500, 15500) : { lat: 39.5, lon: -98.35 });
     const cam = { x: mx(c0.lon), y: my(c0.lat), z: opts.zoom != null ? opts.zoom : (demo ? 12 : 4), b: 0 };
     let raf = 0, dirty = true, anim = null;
     const scale = () => TS * Math.pow(2, cam.z);
-    const toScr = (lat, lon, w, h) => { const s = scale(); let x = (mx(lon) - cam.x) * s, y = (my(lat) - cam.y) * s; const r = -cam.b * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r); return [w / 2 + x * cs - y * sn, h / 2 + x * sn + y * cs]; };
-    const fromScr = (px, py, w, h) => { const s = scale(); const r = cam.b * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r); const x = px - w / 2, y = py - h / 2; const X = x * cs - y * sn, Y = x * sn + y * cs; return { lon: unx(cam.x + X / s), lat: uny(cam.y + Y / s) }; };
-    const pal = () => theme() === 'light' ? { bg: '#e8e6e1', land: '#f2f0eb', sea: '#c9d6e3', road: { highway: '#f5c36b', arterial: '#ffffff', scenic: '#ffffff', local: '#ffffff' }, casing: '#c9c4bb', lbl: '#3a3d44', halo: '#f2f0eb', grid: 'rgba(0,0,0,.06)' } : { bg: '#07080a', land: '#101215', sea: '#0a1622', road: { highway: '#5d6470', arterial: '#3d424b', scenic: '#3d424b', local: '#2a2e35' }, casing: '#050607', lbl: '#a9aeb7', halo: '#07080a', grid: 'rgba(255,255,255,.045)' };
+    const toScr = (lat, lon, w, h) => { const s = scale(); let x = (mx(lon) - cam.x) * s, y = (my(lat) - cam.y) * s; const r = -cam.b * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r); return [w / 2 + x * cs - y * sn, h * M.fy + x * sn + y * cs]; };
+    const fromScr = (px, py, w, h) => { const s = scale(); const r = cam.b * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r); const x = px - w / 2, y = py - h * M.fy; const X = x * cs - y * sn, Y = x * sn + y * cs; return { lon: unx(cam.x + X / s), lat: uny(cam.y + Y / s) }; };
+    const pal = () => TH() !== 'dark' ? { bg: '#e8e6e1', land: '#f2f0eb', sea: '#c9d6e3', road: { highway: '#f5c36b', arterial: '#ffffff', scenic: '#ffffff', local: '#ffffff' }, casing: '#c9c4bb', lbl: '#3a3d44', halo: '#f2f0eb', grid: 'rgba(0,0,0,.06)' } : { bg: '#07080a', land: '#101215', sea: '#0a1622', road: { highway: '#5d6470', arterial: '#3d424b', scenic: '#3d424b', local: '#2a2e35' }, casing: '#050607', lbl: '#a9aeb7', halo: '#07080a', grid: 'rgba(255,255,255,.045)' };
     function draw() {
       raf = requestAnimationFrame(draw);
-      if (anim) { const t = Math.min(1, (performance.now() - anim.t0) / anim.d), e = 1 - Math.pow(1 - t, 3); cam.x = anim.a.x + (anim.b.x - anim.a.x) * e; cam.y = anim.a.y + (anim.b.y - anim.a.y) * e; cam.z = anim.a.z + (anim.b.z - anim.a.z) * e; cam.b = anim.a.b + (anim.b.b - anim.a.b) * e; dirty = true; if (t >= 1) anim = null; }
+      if (anim) { const t = Math.min(1, (performance.now() - anim.t0) / anim.d), e = anim.lin ? t : 1 - Math.pow(1 - t, 3); cam.x = anim.a.x + (anim.b.x - anim.a.x) * e; cam.y = anim.a.y + (anim.b.y - anim.a.y) * e; cam.z = anim.a.z + (anim.b.z - anim.a.z) * e; cam.b = anim.a.b + (anim.b.b - anim.a.b) * e; dirty = true; if (t >= 1) anim = null; }
       if (!dirty) return; dirty = false;
-      const dpr = Math.min(2, devicePixelRatio || 1), w = el.clientWidth, h = el.clientHeight; if (!w || !h) { dirty = true; return; }
+      const dpr = Math.min(M.navOn ? 1.5 : 2, devicePixelRatio || 1), w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) { dirty = true; return; }
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       const P = pal(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = demo ? P.sea : P.bg; ctx.fillRect(0, 0, w, h);
       const s = scale();
       if (demo) {
         const G = demoGeometry(), k = s / G.K;
-        ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(-cam.b * Math.PI / 180); ctx.translate((G.ox - cam.x) * s, (G.oy - cam.y) * s); ctx.scale(k, k);
+        ctx.save(); ctx.translate(w / 2, h * M.fy); ctx.rotate(-cam.b * Math.PI / 180); ctx.translate((G.ox - cam.x) * s, (G.oy - cam.y) * s); ctx.scale(k, k);
         ctx.fillStyle = P.land; ctx.fill(G.land); ctx.fillStyle = P.sea; ctx.fill(G.lake);
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         const zw = Math.min(2.4, Math.max(.6, Math.pow(2, cam.z - 12)));
@@ -157,22 +163,22 @@
         ctx.restore();
         ctx.font = '600 12px "Inter Tight",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         if (cam.z >= 12.5) G.names.forEach(n => { const ll = { lon: unx(G.ox + n.xy[0] / G.K), lat: uny(G.oy + n.xy[1] / G.K) }; const q = toScr(ll.lat, ll.lon, w, h); if (q[0] < -50 || q[0] > w + 50 || q[1] < -20 || q[1] > h + 20) return; ctx.save(); ctx.translate(q[0], q[1]); let a = n.ang - cam.b * Math.PI / 180; if (Math.cos(a) < 0) a += Math.PI; ctx.rotate(a); ctx.font = '500 10.5px "Inter Tight",system-ui,sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = P.halo; ctx.strokeText(n.n, 0, -1); ctx.fillStyle = P.lbl; ctx.fillText(n.n, 0, -1); ctx.restore(); });
-        G.towns.forEach(t => { if (!t.city && cam.z < 11.4) return; const ll = { lon: unx(G.ox + t.xy[0] / G.K), lat: uny(G.oy + t.xy[1] / G.K) }; const q = toScr(ll.lat, ll.lon, w, h); ctx.font = (t.city ? '700 13.5px' : '600 11.5px') + ' "Inter Tight",system-ui,sans-serif'; ctx.lineWidth = 3.5; ctx.strokeStyle = P.halo; ctx.strokeText(t.name, q[0], q[1]); ctx.fillStyle = theme() === 'light' ? '#111' : '#e9ebee'; ctx.fillText(t.name, q[0], q[1]); });
+        G.towns.forEach(t => { if (!t.city && cam.z < 11.4) return; const ll = { lon: unx(G.ox + t.xy[0] / G.K), lat: uny(G.oy + t.xy[1] / G.K) }; const q = toScr(ll.lat, ll.lon, w, h); ctx.font = (t.city ? '700 13.5px' : '600 11.5px') + ' "Inter Tight",system-ui,sans-serif'; ctx.lineWidth = 3.5; ctx.strokeStyle = P.halo; ctx.strokeText(t.name, q[0], q[1]); ctx.fillStyle = TH() !== 'dark' ? '#111' : '#e9ebee'; ctx.fillText(t.name, q[0], q[1]); });
       } else {
         // plain grid; no geography is drawn because none is available
         const step = 64; ctx.strokeStyle = P.grid; ctx.lineWidth = 1; ctx.beginPath(); const offx = ((-cam.x * s) % step + step) % step, offy = ((-cam.y * s) % step + step) % step;
         for (let x = offx - step * 4; x < w + step * 4; x += step) { ctx.moveTo(x, -h); ctx.lineTo(x, h * 2); } for (let y = offy - step * 4; y < h + step * 4; y += step) { ctx.moveTo(-w, y); ctx.lineTo(w * 2, y); } ctx.stroke();
       }
       // heat
-      if (M.data.heat && M.data.heat.length) { ctx.save(); ctx.globalCompositeOperation = theme() === 'light' ? 'multiply' : 'lighter'; M.data.heat.forEach(hh => { const q = toScr(hh.lat, hh.lon, w, h); if (q[0] < -20 || q[0] > w + 20 || q[1] < -20 || q[1] > h + 20) return; const r = Math.max(3, 1.4 * Math.pow(2, cam.z - 12)); ctx.fillStyle = 'rgba(47,125,255,.18)'; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill(); }); ctx.restore(); }
+      if (M.data.heat && M.data.heat.length) { ctx.save(); ctx.globalCompositeOperation = TH() !== 'dark' ? 'multiply' : 'lighter'; M.data.heat.forEach(hh => { const q = toScr(hh.lat, hh.lon, w, h); if (q[0] < -20 || q[0] > w + 20 || q[1] < -20 || q[1] > h + 20) return; const r = Math.max(3, 1.4 * Math.pow(2, cam.z - 12)); ctx.fillStyle = 'rgba(47,125,255,.18)'; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill(); }); ctx.restore(); }
       // lines
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      M.data.lines.forEach(l => { if (l.pts.length < 2) return; ctx.beginPath(); l.pts.forEach((p, i) => { const q = toScr(p.lat, p.lon, w, h); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.globalAlpha = l.op == null ? 1 : l.op; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = (l.w || 4) + 3; ctx.stroke(); ctx.strokeStyle = l.color || '#2f7dff'; ctx.lineWidth = l.w || 4; if (l.dash) ctx.setLineDash(l.dash); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; });
+      M.data.lines.forEach(l => { if (l.pts.length < 2) return; ctx.beginPath(); l.pts.forEach((p, i) => { const q = toScr(p.lat, p.lon, w, h); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.globalAlpha = l.op == null ? 1 : l.op; ctx.strokeStyle = l.case || 'rgba(0,0,0,.5)'; ctx.lineWidth = (l.w || 4) + (l.cw || 3); ctx.stroke(); ctx.strokeStyle = l.color || '#2f7dff'; ctx.lineWidth = l.w || 4; if (l.dash) ctx.setLineDash(l.dash); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; });
       // points
       M.hits = [];
-      M.data.pts.forEach(p => { const q = toScr(p.lat, p.lon, w, h); if (q[0] < -30 || q[0] > w + 30 || q[1] < -30 || q[1] > h + 30) return; ctx.fillStyle = p.color || '#2f7dff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], 7, 0, 7); ctx.fill(); ctx.stroke(); if (p.label && cam.z > 11) { ctx.font = '600 11.5px "Inter Tight",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = P.halo; ctx.strokeText(p.label, q[0], q[1] + 19); ctx.fillStyle = theme() === 'light' ? '#111' : '#fff'; ctx.fillText(p.label, q[0], q[1] + 19); } M.hits.push({ x: q[0], y: q[1], p }); });
+      M.data.pts.forEach(p => { const q = toScr(p.lat, p.lon, w, h); if (q[0] < -30 || q[0] > w + 30 || q[1] < -30 || q[1] > h + 30) return; ctx.fillStyle = p.color || '#2f7dff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], 7, 0, 7); ctx.fill(); ctx.stroke(); if (p.label && cam.z > 11) { ctx.font = '600 11.5px "Inter Tight",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = P.halo; ctx.strokeText(p.label, q[0], q[1] + 19); ctx.fillStyle = TH() !== 'dark' ? '#111' : '#fff'; ctx.fillText(p.label, q[0], q[1] + 19); } M.hits.push({ x: q[0], y: q[1], p }); });
       // me
-      const me = M.data.me;
+      const me = M.hideMe ? null : M.data.me;
       if (me) {
         const q = toScr(me.lat, me.lon, w, h), mpp = 40075016 * Math.cos(me.lat * Math.PI / 180) / s;
         ctx.fillStyle = 'rgba(47,125,255,.14)'; ctx.beginPath(); ctx.arc(q[0], q[1], Math.min(140, Math.max(12, (me.acc || 10) / mpp)), 0, 7); ctx.fill();
@@ -212,7 +218,20 @@
     M.zoomBy = d => go(null, D.clamp(cam.z + d, 2, 19));
     M.north = () => go(null, null, 0);
     M.bearing = () => cam.b; M.zoom = () => cam.z; M.center = () => ({ lat: uny(cam.y), lon: unx(cam.x) });
-    M.setTheme = () => { dirty = true; };
+    M.setTheme = t => { if (t) M.th = t; dirty = true; };
+    // navigation camera: tilt the stage with CSS perspective around the vehicle's screen point
+    const TILT = 38;
+    function layoutTilt() {
+      const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+      if (!M.navOn || M.flat) { stage.style.cssText = ''; M.fy = .5; dirty = true; return; }
+      const t = TILT * Math.PI / 180, p = 1.5 * H, F = M.fyN * H, ct = Math.cos(t), st = Math.sin(t);
+      const Dt = F * p / (p * ct - F * st), Db = (H - F) * p / (p * ct + (H - F) * st), k = p / (p + Dt * st), SW = W / k * 1.04;
+      stage.style.cssText = 'left:' + ((W - SW) / 2).toFixed(1) + 'px;top:' + (F - Dt).toFixed(1) + 'px;width:' + SW.toFixed(1) + 'px;height:' + (Dt + Db + 2).toFixed(1) + 'px;right:auto;bottom:auto;transform-origin:50% ' + Dt.toFixed(1) + 'px;transform:perspective(' + p.toFixed(0) + 'px) rotateX(' + TILT + 'deg)';
+      M.fy = Dt / (Dt + Db + 2); dirty = true;
+    }
+    M.nav = (on, fy) => { M.navOn = !!on; M.hideMe = !!on; M.fyN = fy || .68; M.flat = false; layoutTilt(); };
+    M.navCam = (c, hdg, z, ms) => { if (M.flat) { M.flat = false; layoutTilt(); } anim = { t0: performance.now(), d: ms, lin: true, a: Object.assign({}, cam), b: { x: mx(c.lon), y: my(c.lat), z, b: hdg == null ? cam.b : hdg } }; if (anim.b.b - anim.a.b > 180) anim.a.b += 360; if (anim.a.b - anim.b.b > 180) anim.a.b -= 360; };
+    M.overview = (P, pad) => { M.flat = true; layoutTilt(); M.fit(P, pad); };
     M.setMarkers = list => {
       const seen = new Set();
       (list || []).forEach(o => {
@@ -228,7 +247,7 @@
     M.resize = () => { dirty = true; };
     M.destroy = () => cancelAnimationFrame(raf);
     M.attribution = demo ? 'Fictional demo region · not real geography' : '';
-    new ResizeObserver(() => { dirty = true; }).observe(el);
+    new ResizeObserver(() => { if (M.navOn) layoutTilt(); dirty = true; }).observe(el);
     return M;
   }
 
@@ -246,12 +265,18 @@
       const line = D.demo.routeLine(na.id, nb.id); if (!line) throw new Error('No route in the demo region');
       const pts = line.map(p => D.demo.toLL(p.x, p.y)); const len = D.geo.length(pts);
       const dur = line.reduce((acc, p, i) => i ? acc + Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) / (p.lim * 0.44704 * .85) : 0, 0);
-      return { pts, dist: len, dur, src: 'Demo region router' };
+      // turn-by-turn steps come from where the street name changes; limits are the demo region's own posted limits
+      const out = { pts, dist: len, dur, src: 'Demo region router', names: line.map(p => p.name), lim: line.slice(1).map(p => p.lim ? p.lim * 0.44704 : null), limSrc: 'Demo region (fictional)' };
+      out.steps = D.nav ? D.nav.stepsFromNames(out) : [];
+      return out;
     }
-    const u = 'https://router.project-osrm.org/route/v1/driving/' + a.lon.toFixed(6) + ',' + a.lat.toFixed(6) + ';' + b.lon.toFixed(6) + ',' + b.lat.toFixed(6) + '?overview=full&geometries=polyline';
-    const r = await fetch(u); if (!r.ok) throw new Error('Routing service returned ' + r.status);
+    const base = 'https://router.project-osrm.org/route/v1/driving/' + a.lon.toFixed(6) + ',' + a.lat.toFixed(6) + ';' + b.lon.toFixed(6) + ',' + b.lat.toFixed(6) + '?overview=full&geometries=polyline&steps=true';
+    let r = await fetch(base + '&annotations=maxspeed'); if (!r.ok) r = await fetch(base); // not every server offers speed-limit annotations
+    if (!r.ok) throw new Error('Routing service returned ' + r.status);
     const j = await r.json(); if (!j.routes || !j.routes.length) throw new Error('No route found');
-    const rt = j.routes[0]; return { pts: D.geo.decode(rt.geometry), dist: rt.distance, dur: rt.duration, src: 'OSRM public demo server' };
+    const rt = j.routes[0]; const out = { pts: D.geo.decode(rt.geometry), dist: rt.distance, dur: rt.duration, src: 'OSRM public demo server (OpenStreetMap data)' };
+    try { if (D.nav) D.nav.fromOSRM(out, rt); } catch (e) { D.err('route steps', e); out.steps = []; }
+    return out;
   }
   async function reverse(p) {
     if (D.S.demo) { const xy = D.demo.toXY(p); const e = D.world.nearestEdgePoint(xy.x, xy.y); return e ? e.e.name : null; }

@@ -205,7 +205,7 @@
     const paused = s.state !== 'recording';
     peek.innerHTML = '<div class="live" style="padding:4px 0 12px"><div class="row sb"><div class="st ' + (paused ? 'paused' : '') + '"><i></i>' + (s.state === 'autopaused' ? 'Auto-paused · stopped' : s.state === 'paused' ? 'Paused' : 'Recording') + (D.rec.state.demo ? ' · demo replay' : '') + '</div><span class="num dim small">' + D.f2.clock(s.elapsed) + '</span></div>' +
       '<div class="stats" style="--n:3"><div><b>' + D.fmt.dist(s.dist, 2) + '<small>' + D.fmt.du() + '</small></b><span>Distance</span></div><div><b>' + Math.round(D.fmt.spd(s.spd)) + '<small>' + D.fmt.su() + '</small></b><span>GPS speed</span></div><div><b>' + D.f2.dur(s.moving) + '</b><span>Moving</span></div></div>' +
-      '<div style="display:grid;grid-template-columns:auto 1fr auto;gap:10px;margin-top:4px"><button class="btn ghost" data-act="recPause" style="width:56px;padding:0" aria-label="' + (s.state === 'paused' ? 'Resume' : 'Pause') + '">' + D.ic(s.state === 'paused' ? 'play' : 'pause') + '</button><button class="btn acc" data-act="cockpit">' + D.ic('gauge') + 'Drive mode</button><button class="btn red hold" id="finBtn" style="padding:0 18px">' + D.ic('stop') + 'Finish<i class="fill"></i></button></div></div>';
+      '<div style="display:grid;grid-template-columns:auto 1fr auto;gap:10px;margin-top:4px"><button class="btn ghost" data-act="recPause" style="width:56px;padding:0" aria-label="' + (s.state === 'paused' ? 'Resume' : 'Pause') + '">' + D.ic(s.state === 'paused' ? 'play' : 'pause') + '</button>' + (V.route ? '<button class="btn acc" data-act="navOpen">' + D.ic('route') + 'Navigation</button>' : '<button class="btn acc" data-act="cockpit">' + D.ic('gauge') + 'Drive mode</button>') + '<button class="btn red hold" id="finBtn" style="padding:0 18px">' + D.ic('stop') + 'Finish<i class="fill"></i></button></div></div>';
     bindHold(D.$('#finBtn'), finishDrive);
     body.innerHTML = '<div class="sec" style="margin-top:14px"><div class="stats" style="--n:3"><div><b>' + (s.avg ? Math.round(D.fmt.spd(s.avg)) : '—') + '<small>' + D.fmt.su() + '</small></b><span>Avg moving</span></div><div><b>' + D.fmt.dist(s.newDist, 1) + '<small>' + D.fmt.du() + '</small></b><span>New roads</span></div><div><b>' + D.f2.elevS(s.gain) + '</b><span>Climbed</span></div></div></div>' +
       '<div class="sec"><div class="note">' + D.ic('info') + '<span>Hold <b>Finish</b> to end the drive. Keep DRIVE on screen: iPhone browsers can pause GPS in the background. ' + (s.gaps || s.rej ? 'Filtered so far: ' + s.rej + ' unreliable fixes, ' + s.gaps + ' signal gaps.' : '') + '</span></div></div>';
@@ -223,7 +223,7 @@
     if (D.rec.state.on) return;
     if (S.demo) {
       const L = D.demo.liveLog(V.dest && V.dest.node != null ? V.dest.node : null); if (!L) { D.toast('Demo route unavailable', 'warn'); return; }
-      D.rec.start({ demo: true, dest: V.dest, convoy: V.convoy });
+      D.rec.start({ demo: true, dest: V.dest, route: V.route, convoy: V.convoy });
       D.gps.startReplay(L.log, 6, () => { if (D.rec.state.on) { D.toast('Demo drive reached its end', 'flag'); finishDrive(); } });
       afterStart(); return;
     }
@@ -248,9 +248,9 @@
     // if permission fails, end cleanly with an explanation
     const off = D.gps.subscribe((f, G) => { if (G.status === 'denied' || G.status === 'unavailable') { off(); if (D.rec.state.on && !D.rec.state.fixes) { D.rec.finish(true); D.cockpit.close(); renderDrawer(); if (G.status === 'denied') locHelp(); else infoSheet('Location unavailable', G.msg); } } if (f) off(); });
   }
-  function afterStart() { D.haptic('success'); setOpen(false); setFollow(true); renderDrawer(); refreshLayers(); D.refreshTabbar(); if (D.S.settings.autoCockpit) D.cockpit.open(); }
+  function afterStart() { D.haptic('success'); setOpen(false); setFollow(true); renderDrawer(); refreshLayers(); D.refreshTabbar(); if (V.route && D.nav) D.nav.open(); else if (D.S.settings.autoCockpit) D.cockpit.open(); }
   function finishDrive() {
-    const t = D.rec.finish(); D.cockpit.close(); setFollow(false);
+    const t = D.rec.finish(); D.cockpit.close(); D.nav && D.nav.close(); setFollow(false);
     V.route = null; V.dest = null; V.convoy = null; renderDrawer(); refreshLayers(); D.refreshTabbar();
     if (t) { D.toast('Drive saved', 'check'); D.trips.open(t.id); }
     else D.toast('Drive was too short to save', 'info');
@@ -283,8 +283,8 @@
     const eta = r ? new Date(Date.now() + r.dur * 1000) : null;
     peek.innerHTML = '<div style="padding:4px 0 12px"><div class="row sb"><div class="grow"><div class="kick">ROUTE</div><div style="font:700 21px/1.2 var(--ui);letter-spacing:-.01em;margin-top:2px">' + esc(p.name) + '</div></div><button class="ibtn sm" data-act="clearRoute" aria-label="Clear route">' + D.ic('close') + '</button></div>' +
       (r ? '<div class="stats" style="--n:3;margin:14px 0"><div><b>' + D.f2.dur(r.dur) + '</b><span>Est. time</span></div><div><b>' + D.fmt.dist(r.dist) + '<small>' + D.fmt.du() + '</small></b><span>Distance</span></div><div><b>' + D.f2.timeS(eta) + '</b><span>Arrive</span></div></div>' : '<p class="dim small">No route line available.</p>') +
-      '<div style="display:grid;grid-template-columns:1fr auto;gap:10px"><button class="btn block startbtn" data-act="startDrive"><span class="dot"></span>Start drive</button><button class="btn ghost startbtn" data-act="savePlace" style="width:56px;padding:0" aria-label="Save place">' + D.ic('bookmark') + '</button></div></div>';
-    body.innerHTML = r ? '<p class="tiny dim3" style="margin-top:14px">Route: ' + esc(r.src) + '. Estimates assume posted limits and no traffic. DRIVE shows the route line; it does not give turn-by-turn voice guidance.</p>' : '';
+      '<div style="display:grid;grid-template-columns:1fr auto;gap:10px"><button class="btn block startbtn" data-act="startDrive">' + (r ? D.ic('route') + 'Start navigation' : '<span class="dot"></span>Start drive') + '</button><button class="btn ghost startbtn" data-act="savePlace" style="width:56px;padding:0" aria-label="Save place">' + D.ic('bookmark') + '</button></div></div>';
+    body.innerHTML = r ? '<p class="tiny dim3" style="margin-top:14px">Route: ' + esc(r.src) + '. Turn-by-turn directions and spoken prompts come from this route. There is no live traffic, so times assume typical speeds. Starting navigation also records the drive.</p>' : '';
     requestAnimationFrame(measurePeek);
   }
 
