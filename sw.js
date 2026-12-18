@@ -4,7 +4,7 @@
    whole new version in the background, and the page reloads into it at a quiet moment.
    Reference photos are kept across versions. Catalog data is fetched fresh, with the saved copy as a fallback.
    Map tiles, search and other sites are not cached here. */
-const V = 'drive-v5-2';
+const V = 'drive-v5-3';
 const IMG = 'drive-img-1';
 const SHELL = ['./', 'index.html', 'privacy.html', 'app.css', 'manifest.json', 'icon.png', 'fonts/fonts.css',
   'fonts/InterTight-6c70c77f.woff2', 'fonts/InterTight-8a39ba5e.woff2',
